@@ -30,7 +30,11 @@ parent directory** explicitly:
 golive skill install --target <your-agent-skills-directory>
 ```
 
-The resulting file is `<your-agent-skills-directory>/html-golive/SKILL.md`.
+The entry point is `<your-agent-skills-directory>/html-golive/SKILL.md`.
+When installing manually, copy the whole skill directory, including
+`references/`. If the entry links to `references/workflow-details.md`,
+keep it with the matching entry. Earlier packages may include those
+steps directly in `SKILL.md`.
 Reload the project or task, then confirm the agent has read that skill and
 its version matches the CLI. `skill status` checks files; the agent must
 separately confirm it loaded them. To replace an old installed copy, add

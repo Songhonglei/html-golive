@@ -54,7 +54,7 @@ class TestPackagedSkill(unittest.TestCase):
     def test_references_present_and_non_trivial(self):
         refs = si.packaged_skill_dir() / "references"
         self.assertTrue(refs.is_dir())
-        for name in ("cli.md", "data-layer.md"):
+        for name in ("cli.md", "data-layer.md", "mysql.md", "workflow-details.md"):
             f = refs / name
             self.assertTrue(f.is_file(), f"missing reference {name}")
             self.assertGreater(len(f.read_text(encoding="utf-8")), 1000)
@@ -169,6 +169,14 @@ class TestInstall(unittest.TestCase):
         dst = (Path(res["installed_to"]) / "SKILL.md").read_text(
             encoding="utf-8")
         self.assertEqual(src, dst)
+        for ref in ("workflow-details.md", "cli.md", "data-layer.md", "mysql.md"):
+            with self.subTest(reference=ref):
+                path = Path("references") / ref
+                self.assertIn(path.as_posix(), dst)
+                self.assertEqual(
+                    (Path(res["installed_to"]) / path).read_bytes(),
+                    (si.packaged_skill_dir() / path).read_bytes(),
+                )
 
     def test_second_install_refused_without_force(self):
         si.install(target=str(self.target))

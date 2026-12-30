@@ -63,7 +63,7 @@ class SqliteManifests:
 
     def put_manifest(self, site_id: str, content_sha256: str = "",
                      source_type: str = "unknown", injections=None,
-                     data_models=None, published_with: str = "") -> dict:
+                     data_models=None, published_with: str = "", *, record=None) -> dict:
         """Record what a publish actually produced. Replaces any prior row."""
         row = R.manifest_row(
             site_id, content_sha256=content_sha256, source_type=source_type,
@@ -83,6 +83,8 @@ class SqliteManifests:
             c.executemany(
                 "INSERT INTO site_model_bindings(site_id,model_code,revision) VALUES (?,?,?)",
                 [(site_id, code, row["content_sha256"]) for code in dict.fromkeys(row["data_models"])])
+            if record is not None:
+                record(c, row)
         return row
 
     def get_manifest(self, site_id: str) -> Optional[dict]:

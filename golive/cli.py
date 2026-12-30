@@ -143,13 +143,10 @@ def _record_scan(html: str, scan, site_id: str = "") -> None:
 
 
 def cmd_publish(args) -> int:
-    if getattr(args, "dry_run", False):
-        from golive.core.preflight import preflight
-        return preflight(args)
-    if getattr(args, "json", False):
-        from golive.core.cli_output import emit_error
-        emit_error("publish", "publish", "invalid_arguments", "Use --json with --dry-run.")
-        return 2
+    if (getattr(args, "json", False) or getattr(args, "linked", False)
+            or getattr(args, "expect", None) is not None or getattr(args, "dry_run", False)):
+        from golive.core.agent import run
+        return run(args)
     try:
         return _publish_site(args)
     except ValueError as error:
@@ -213,6 +210,7 @@ def _publish_site(args) -> int:
         # Record the refusal too. "This page was checked and rejected" and
         # "this page was never checked" are different facts, and only one of
         # them means someone should go look at the page.
+        args.reason = "scan_blocked"
         _record_scan(html, _scan,
                      site_id=(getattr(args, "update", "") or ""))
         return 1
@@ -251,7 +249,11 @@ def _publish_site(args) -> int:
         if enable_editor or site.get("editable"):
             html = _apply_editor_layer(html, site, registry,
                                        enable_now=enable_editor)
-        storage.publish(html, site["site_id"])
+        if getattr(args, "operation", None):
+            from golive.core.agent import write
+            write(args, registry, storage, site, html)
+        else:
+            storage.publish(html, site["site_id"])
         site = registry.update(site["site_id"],
                                name=args.name or None, slug=new_slug)
         print(t("publish.updated", name=site['name'] or site['site_id']))
@@ -268,7 +270,11 @@ def _publish_site(args) -> int:
         try:
             if private:
                 site_access.initial_policy(site, html, access, args.data_role, registry, storage)
-            storage.publish(html, site["site_id"], backup_previous=False)
+            if getattr(args, "operation", None):
+                from golive.core.agent import write
+                write(args, registry, storage, site, html, creating=True)
+            else:
+                storage.publish(html, site["site_id"], backup_previous=False)
         except Exception:
             if isinstance(storage, LocalStorage) and not storage.exists(site["site_id"]):
                 registry.delete(site["site_id"])
@@ -2622,6 +2628,9 @@ def main(argv=None) -> int:
                         help=t("arg.config"))
     sub = parser.add_subparsers(dest="command")
 
+    from golive.core import agent
+    agent.register(sub)
+
     # publish
     p = sub.add_parser("publish", help=t("arg.publish.help"))
     p.add_argument("source", help=t("arg.publish.source"))
@@ -2629,7 +2638,10 @@ def main(argv=None) -> int:
     p.add_argument("--access", choices=SCOPES, help="Access for a new site")
     p.add_argument("--data-role", choices=ROLES, default="view", help="Signed-in data role")
     p.add_argument("--dry-run", action="store_true", help="Check publication without writing or calling AI")
-    p.add_argument("--json", action="store_true", help="Print structured preflight results with --dry-run")
+    p.add_argument("--json", action="store_true", help="Return one preflight or publication receipt")
+    p.add_argument("--linked", action="store_true", help="Update the project site at its last synced version")
+    p.add_argument("--project", default=".", help="Project directory containing .golive.json")
+    p.add_argument("--expect", help="Require the baseline from preflight when updating")
     p.add_argument("--name", default="", help=t("arg.publish.name"))
     p.add_argument("--slug", default="", help=t("arg.publish.slug"))
     p.add_argument("--style", default="", help=t("arg.publish.style"))

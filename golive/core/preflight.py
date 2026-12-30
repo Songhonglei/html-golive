@@ -56,6 +56,15 @@ def inspect_source(args, report):
     report.update(site_id=target.get("site_id"), slug=slug, data_backend=cfg.data.backend,
                   access_scope=scope, environment="production",
                   action="update" if args.update else "create")
+    if args.update and cfg.storage.backend == "local":
+        from golive.core import publication as pub
+        path = peek_home() / "sites" / target["site_id"] / "index.html"
+        if not path.is_file() or path.with_name(".publishing").exists():
+            return "content_unavailable"
+        live = path.read_text(encoding="utf-8")
+        report.update(artifact_sha256=pub.digest(live), baseline=pub.check(target, live, policy))
+        if getattr(args, "expect", None) and args.expect != report["baseline"]:
+            return "baseline_conflict"
     if args.update and args.access:
         return "use_access_command"
     if scope != "public":

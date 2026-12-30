@@ -82,3 +82,39 @@ up its temporary page and records. It does not replace a browser check.
 
 Client-specific examples, such as [WorkBuddy with MySQL](workbuddy-mysql.md),
 are optional adaptations of this workflow, not product requirements.
+
+## Conditional project publishing (M3 development branch)
+
+Use a checkout of this branch or its wheel for these commands. They require
+local HTML storage and access to the instance HOME. The normal one-shot
+publish command still works without a project file.
+
+```bash
+golive publish index.html --slug report --json
+golive link report --project . --json
+golive diff index.html --project . --json
+golive publish index.html --linked --dry-run --json
+golive publish index.html --linked --json
+golive checkout report --project review-copy --json
+golive status OPERATION_ID --json
+```
+
+- Keep original sources in version control. Checkout writes the deployed
+  artifact (including injected scripts) to a new index.html and refuses
+  to overwrite it. The project file .golive.json stores only the stable
+  site ID, artifact SHA-256 and last synced baseline. Keep it local.
+- Diff compares local HTML or a bundle with uploads disabled to published
+  HTML. Injected layers can differ. Use text mode locally for the unified
+  diff. JSON contains only identities, hashes and change flags.
+- Use --linked for each update. Two writers starting at the same baseline
+  cannot both replace it. On baseline_conflict, compare the latest checkout,
+  reconcile local work, then explicitly link again. Without a project file,
+  pass the baseline from publish --update SITE --dry-run --json via
+  publish FILE --update SITE --expect BASELINE --json. Change site metadata
+  separately before linking. A plain --update without --expect does not
+  assert the version of an earlier checkout.
+- A receipt records the exact stored artifact, target URLs, data backend and
+  access scope at commit time. It does not test external reachability. On
+  write_state=unknown, query the operation ID. A pending operation has no
+  confirmed result yet. Inspect the target and any incomplete publication
+  marker before retrying. Keep the instance journal in registry.db.

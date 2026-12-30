@@ -34,8 +34,15 @@ golive serve                               # visit /admin
    — `tests/fake_postgrest.py` gives you a real HTTP data backend to
    test against without any cloud dependency.
 4. Run the full suite before pushing: `python -m pytest tests/ -q`.
-5. CI runs the suite on Python 3.9, 3.11 and 3.12 plus a wheel build and
-   an install-from-wheel smoke test. All four jobs must be green.
+5. CI checks local links, static assets and both landing pages on each change.
+   Documentation-only changes stop there. Code, installer, packaged Skill,
+   configuration and mixed changes run the full matrix, including macOS,
+   all database integrations and installation from the built wheel.
+6. A newer commit supersedes older CI on the same PR or main. Pages and
+   manual publication run separately. Only an unassigned macOS job with
+   explicit hosted capacity annotations can retry automatically (up to
+   twice on the current same-repository head). Inspect actual test failures
+   directly. Use a successful full run with distributions for publishing.
 
 ## Code conventions
 

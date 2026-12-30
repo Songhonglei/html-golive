@@ -45,6 +45,40 @@ archive.
 Publishing prints `site_id`, `slug` and the URL. Quote them verbatim
 back to the user.
 
+## Team publishing
+
+Use these commands on the trusted publishing host with local HTML storage.
+Run `golive context` and verify the target HOME and site first. Never send
+the instance credentials or a private HTML artifact to another service.
+
+- Check a new page with `golive publish FILE --slug SLUG --dry-run --json`.
+  Preflight skips uploads, paid AI review and writes. A real publish reruns
+  the configured checks and may call a configured model.
+- For a new restricted page add `--access restricted --owner EMAIL` to both
+  commands. Omit `--dry-run` only for an authorized publish. Private sites
+  require verified OIDC, distinct public/private/admin HTTPS hosts and
+  self-contained resources. Dynamic pages require SQLite, PostgreSQL or MySQL.
+- Read `golive access SITE` before changing permissions. A visibility update
+  replaces all grants. Preserve intended members and groups. Opening a site
+  to the public also exposes bound data. Obtain specific authorization.
+- Use `golive link SITE --project DIR` for original sources or
+  `golive checkout SITE --project DIR` to save the published HTML in an
+  empty directory. Compare with `golive diff FILE --project DIR --json`.
+  Run `golive publish FILE --project DIR --linked --dry-run --json` before
+  an authorized update. For a conflict, reconcile with a fresh checkout.
+  Do not refresh the link just to bypass the baseline.
+- On a configured preview host, run `golive stage SITE FILE --dry-run --json`
+  then `golive stage SITE FILE --expect BASELINE --json` using that result.
+  Add `--group GROUP_ID` to both calls for reviewers. Only static and SQLite
+  pages are supported. The new preview retires the old link.
+- Inspect `golive candidate SITE ID --json`. After explicit approval,
+  run `golive promote SITE ID --json` with the reviewed candidate ID.
+  Verify its SHA-256 and production address. Test data stays separate.
+  Only discard after approval, as this permanently removes test data.
+- On an uncertain result use `golive status OPERATION_ID --json` and
+  check the current site before retrying. A pending receipt alone cannot
+  confirm a successful release.
+
 ## list
 
 ```bash

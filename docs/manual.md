@@ -106,9 +106,11 @@ Click **✏️** to enter edit mode, edit text, use **🖼 图片 / Image** to u
 re-runs the security scan and writes a rollback snapshot. Only site owners
 and maintainers may save (see next section).
 
-Conditional editor saves require an `If-Match` content revision. Stale writes return 409 and preserve the draft for comparison. This P2 development capability currently requires local storage; remote storage returns an explicit 501 for editor saves. Custom clients and legacy injected editors must adopt the new contract. See [team collaboration](collaboration.md).
+Conditional editor saves require an `If-Match` content revision. Stale writes return 409 and preserve the draft for comparison. This capability currently requires local storage; remote storage returns an explicit 501 for editor saves. Custom clients and legacy injected editors must adopt the new contract. See [team collaboration](collaboration.md).
 
 ## 7. Access control
+
+See [private access and protected preview setup](release-0.10.0.md) and [Agent update commands](agents.md).
 
 For protected sites see the [team deployment and recovery guide](private-sites.zh-CN.md).
 Use `golive access <site>` to inspect a site's effective access. Run
@@ -129,7 +131,7 @@ Identity comes from the OIDC session when logged in, otherwise from the
 `editor_user` parameter validated against the editor token. A shared token
 (single token, many editors) is supported but warns at publish time.
 
-The P2 development branch also supports explicit OIDC-email groups with viewer/maintainer site grants, prompt revocation and durable change audit. Existing personal permissions remain independent. See [groups and API](collaboration.md).
+The service also supports explicit OIDC-email groups with viewer/maintainer site grants, prompt revocation and durable change audit. Existing personal permissions remain independent. See [groups and API](collaboration.md).
 
 ## 8. Built-in data storage
 

@@ -5,23 +5,16 @@
 [![Python](https://img.shields.io/pypi/pyversions/html-golive)](https://pypi.org/project/html-golive/)
 [![License: MIT](https://img.shields.io/github/license/Songhonglei/html-golive)](https://github.com/Songhonglei/html-golive/blob/main/LICENSE)
 
-> **自部署的一键 HTML 发布工具 —— 你的内网 Vercel-lite。**
+**把 HTML 发布到自己的服务器。** 一个人可以分享报告，团队可以指定谁能查看台账、提交记录或维护页面。
 
-一条命令把 HTML 文件、项目文件夹或压缩包变成可分享的 URL，跑在你自己的
-电脑、NAS、VPS 或内网服务器上。
+**0.10.0 新增** · 私有站点、Agent 协作和受保护预览。用独立测试数据验收改版，发布时沿用验收过的 HTML，保留正式地址、权限和数据。
 
-**v0.9.8：可靠发布、数据恢复与团队协作。** SQLite 零配置起步，PostgreSQL、MySQL 8.4+、Supabase 随需切换；新增保留记录身份的恢复、本地编辑冲突检测、组权限、同主机共享登录状态与 WebDAV 页面存储。
-
-安装 `html-golive==0.9.8`，并保持 CLI、运行服务和 Agent Skill 同版本。支持范围与验收边界见[版本交付说明](docs/release-0.9.8.md)。
-
-[四后端配置与验收](https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md) · [Agent 安装与使用](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [v0.9.8 更新](https://github.com/Songhonglei/html-golive/releases/tag/v0.9.8)
-
-浏览器、SQL 证据与重启持久化验收，以及本轮诊断/CLI 修复，见[完整验收说明](docs/acceptance.md#中文说明)（已纳入 0.9.8）。
+[版本说明](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [另一台 Mac 复验](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent 使用指南](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [路线图](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md) · [English](README.md)
 
 ### 30 秒快速开始
 
 ```bash
-pip install html-golive && golive init
+python3 -m pip install html-golive==0.10.0 && golive init
 ```
 
 一键搞定，直接打印出可访问的网址 —— 打开就能看到页面。然后发布你自己的：
@@ -41,6 +34,7 @@ golive publish report.html --name "季度报告" --slug q3
 
 - [为什么选 html-golive](#为什么选-html-golive)
 - [快速开始](#快速开始)
+- [团队发布](#团队发布)
 - [升级](#升级)
 - [功能](#功能)
 - [架构](#架构)
@@ -172,6 +166,31 @@ auth:
 > ```
 > 常见错误：把 `admins:` 写在顶层——那样不生效。详见
 > [手册 §16](https://github.com/Songhonglei/html-golive/blob/main/docs/manual.md#16-identity--login)。
+
+## 团队发布
+
+在发布主机上使用 CLI。站点默认公开，私有站点需要本地页面存储、验签的 OIDC 和独立 HTTPS 域名。页面及数据的访问授权与站点维护权限分开设置。
+
+| 使用方式 | 适用场景 | 数据支持 |
+| --- | --- | --- |
+| 个人模式 | 发布公开报告 | 默认 SQLite |
+| 团队模式 | 指定成员查看、提交、编辑或管理数据 | SQLite、PostgreSQL、MySQL 8.4+ |
+| 专业模式 | 独立预览域名、验收后原样发布 | 静态页或 SQLite 动态页 |
+
+![预览发布与站点访问授权](https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/admin-workspace/team-zh.png)
+
+为已有站点创建预览，用测试数据验收后，按候选 ID 发布。
+
+```sh
+golive access ledger
+golive stage ledger updated.html --dry-run --json
+golive stage ledger updated.html --expect BASELINE --json
+golive promote ledger CANDIDATE_ID --json
+```
+
+将 BASELINE 换成预检返回的基线。打开预览核对内容，再把确认过的候选 ID 填入最后一条命令。单文件本机调试仍用 `preview`。多个 Agent 可通过 `link`、`checkout`、`diff` 和 `publish --linked` 避免相互覆盖，结果不确定时用 `status 操作ID` 对账。
+
+[私有站点配置](https://github.com/Songhonglei/html-golive/blob/main/docs/private-sites.zh-CN.md) · [预览与晋级](https://github.com/Songhonglei/html-golive/blob/main/docs/preview-promotion.zh-CN.md) · [四后端指南](https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md)
 
 ## 升级
 
@@ -399,15 +418,9 @@ docker compose --profile minio up -d        # 加本地 S3（图床用）
 
 ## 路线图
 
-优先提高单机与 Agent 发布的可靠性，按验收门禁推进，尚无承诺的发布日期。
+0.10.0 已交付 M1–M4，覆盖发布预检、私有站点、Agent 协作和隔离预览。下一步验证另一台 Mac、企业 OIDC 和反向代理。更多预览数据库需先通过隔离与回退验收。
 
-- **P0 — 修复正式交付**：收口服务控制身份边界、审查 PR #7、同步版本/产物并完成安装升级验收（0.9.8）。
-- **P1 — 可靠性**：备份恢复与迁移演练、升级/恢复指引、Agent/CLI 失败契约、大表统计/搜索/分页，以及 Docker/TLS 覆盖。
-- **P2 — 协作**：已按团队需求推进编辑冲突检测与组权限；[开发范围与兼容性](docs/collaboration.md)。
-- **P3 — 首批实现**：[同主机共享登录/权限状态](docs/shared-state.md)与 [WebDAV 页面存储](docs/webdav.md)已纳入 0.9.8；跨主机 HA 和真实 NAS 兼容性单独验收，单机用户无需增加基础设施。
-
-详见[完整待办优先级与里程碑计划](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md)。
-已实现的诊断、CLI、完整验收修复已纳入 0.9.8，不重复排为新功能开发。
+[完整路线图](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md) · [34 项验收结果](https://github.com/Songhonglei/html-golive/blob/main/docs/team-publishing-results.zh-CN.md)
 
 ## 参与贡献
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>html-golive — self-hosted one-command HTML deployment</title>
-<meta name="description" content="v0.9.8: self-hosted HTML deployment with SQLite, PostgreSQL, MySQL and Supabase, plus a light/dark admin workspace.">
+<meta name="description" content="OpenGoLive 0.10.0 publishes HTML on your server. Restrict team access, review updates with isolated data and publish the approved HTML.">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="zh-CN" href="index.zh.html">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=rocket-1">
@@ -63,7 +63,7 @@ h1 .highlight{color:var(--accent)}
 .btn.ghost:hover{border-color:var(--dim);background:var(--ink-2)}
 .badges{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:23px 0;border-top:1px solid var(--line)}
 .badges-label{font:11px/1.5 var(--mono);color:var(--dim);margin-right:auto;letter-spacing:.04em}
-.badges img{height:20px;display:block;opacity:.85}
+.badges a,.badges .runtime{display:inline-block;font:12px/1.5 var(--mono);color:var(--muted);border:1px solid var(--line);padding:4px 9px;border-radius:6px}.badges a:hover{border-color:var(--accent);color:var(--accent)}
 
 /* The copy control stays inside its terminal, at every width. */
 .term{background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px var(--shadow)}
@@ -71,7 +71,7 @@ h1 .highlight{color:var(--accent)}
 .term-bar i{width:8px;height:8px;border-radius:50%;display:block}
 .term-bar i:nth-child(1){background:var(--red)}.term-bar i:nth-child(2){background:var(--yellow)}.term-bar i:nth-child(3){background:var(--green)}
 .term-bar span{margin-left:10px;color:var(--dim);font:11px/1.5 var(--mono)}
-.term pre{padding:24px 20px;font:12px/2 var(--mono);overflow-x:auto}
+.term pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:24px 20px;font:12px/2 var(--mono);overflow-x:auto}
 .p{color:var(--accent)}.c{color:var(--text)}.o{color:var(--muted)}.u{color:var(--accent-2)}.k{color:var(--warn)}
 .term-wrap{position:relative;min-width:0}
 .copy{position:absolute;top:9px;right:10px;min-height:30px;background:var(--ink-2);border:1px solid var(--line);color:var(--muted);padding:4px 10px;border-radius:5px;font:11px/1.5 var(--sans);cursor:pointer;transition:color .15s,border-color .15s}
@@ -100,7 +100,7 @@ code{font-family:var(--mono);font-size:.88em}
 .step::before{content:'0' counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-bottom:1px solid var(--line);color:var(--accent);font:500 14px/32px var(--mono)}
 .step h3{font-size:16px;margin-bottom:8px}
 .step p{color:var(--muted);font-size:14px;margin-bottom:14px}
-.snip{background:var(--code);border:1px solid var(--line);border-radius:7px;padding:14px 90px 14px 16px;font:12px/1.9 var(--mono);overflow-x:auto}
+.snip{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code);border:1px solid var(--line);border-radius:7px;padding:14px 90px 14px 16px;font:12px/1.9 var(--mono);overflow-x:auto}
 .snip .o{display:inline-block;margin-top:6px}
 .arch{display:grid;gap:0;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .layer{min-width:0;background:var(--ink-2);padding:24px 20px;border-right:1px solid var(--line)}
@@ -153,7 +153,7 @@ footer a{color:var(--muted)}
   h1{font-size:35px;letter-spacing:-.045em}.tagline{font-size:14px;margin-top:20px}
   .hero-detail{font-size:11px}.cta{gap:10px;margin-top:24px}.btn{padding:11px 14px;font-size:12px}
   .term pre{font-size:11px;padding:20px 16px}.term-bar{padding-left:14px}
-  .demo-caption{font-size:10px}.badges img{height:18px}
+  .demo-caption{font-size:10px}.badges a,.badges .runtime{font-size:11px;padding:4px 7px}
   .grid{grid-template-columns:1fr}.card .ic{margin-bottom:14px}
   .arch{grid-template-columns:1fr}.layer{border-right:0!important;border-bottom:1px solid var(--line)!important}
   .layer:last-child{border-bottom:0!important}
@@ -164,6 +164,12 @@ footer a{color:var(--muted)}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}.brand .dot{animation:none}*,*::before,*::after{transition:none!important}
 }
+.review-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,2fr);align-items:center;gap:clamp(24px,4vw,56px)}
+.review-steps h3{font:600 18px/1.4 var(--display);margin-bottom:6px}
+.review-steps p{color:var(--muted);font-size:14px;margin-bottom:22px}
+.review-guide,.workspace-more summary{font-size:14px;color:var(--accent);font-weight:600}
+.workspace-more summary{cursor:pointer;padding:24px 0 12px}
+@media(max-width:800px){.review-layout{grid-template-columns:minmax(0,1fr)}.review-steps p{margin-bottom:14px}}
 </style>
 </head>
 <body>
@@ -185,9 +191,9 @@ footer a{color:var(--muted)}
 <header id="top"><div class="wrap">
   <div class="hero-layout">
     <div class="hero-copy">
-      <p class="eyebrow">SELF-HOSTED / OPEN SOURCE</p>
+      <p class="eyebrow">OPEN SOURCE / 0.10.0</p>
       <h1>Ship an HTML file.<br><span class="highlight">Get a real website.</span></h1>
-      <p class="tagline">Publish reports, dashboards and internal tools with security scanning, site-level permissions and persistent data. Use the CLI or your agent, on infrastructure you control.</p>
+      <p class="tagline">Share a report or give selected teammates access to an internal tool. Test changes with isolated data, then publish the reviewed page at its original URL.</p>
       <div class="cta">
         <a class="btn primary" href="#quickstart">Get started <span aria-hidden="true">↗</span></a>
         <a class="btn ghost" href="https://github.com/Songhonglei/html-golive">View on GitHub</a>
@@ -198,41 +204,31 @@ footer a{color:var(--muted)}
       <div class="term-wrap">
     <div class="term">
       <div class="term-bar"><i></i><i></i><i></i><span>~/reports</span></div>
-      <pre><span class="p">$</span> <span class="c">pip install html-golive</span>
-<span class="p">$</span> <span class="c">golive publish q3-report.html --slug q3-report</span>
+      <pre><span class="p">$</span> <span class="c">python3 -m pip install html-golive==0.10.0</span>
+<span class="p">$</span> <span class="c">golive publish report.html --slug q3</span>
+<span class="p">$</span> <span class="c">golive serve --host 127.0.0.1</span>
 
-<span class="o">🔍 scanning for secrets… clean</span>
-<span class="o">🎨 style: minimal · assets bundled (4 → 1 file)</span>
-<span class="o">📦 published</span>
-
-<span class="k">   slug</span>      q3-report
-<span class="k">   url </span>      <span class="u">http://localhost:8787/q3-report</span>
-<span class="k">   size</span>      86 KB · snapshot #1 saved</pre>
+<span class="k">   Report</span>   <span class="u">http://localhost:8787/q3</span>
+<span class="k">   Admin </span>   <span class="u">http://localhost:8787/admin</span></pre>
     </div>
-    <button class="copy" type="button" aria-label="Copy command: pip install html-golive" aria-live="polite" data-copy-done="Copied" data-copy-error="Select to copy" data-copy="pip install html-golive">Copy</button>
+    <button class="copy" type="button" aria-label="Copy command: python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="Copied" data-copy-error="Select to copy" data-copy="python3 -m pip install html-golive==0.10.0">Copy</button>
   </div>
       <p class="demo-caption"><span>HTML → URL</span><span>Your server. Your data.</span></p>
     </div>
   </div>
   <div class="badges">
     <span class="badges-label">SMALL TOOL. REAL INFRASTRUCTURE.</span>
-    <img src="https://github.com/Songhonglei/html-golive/actions/workflows/ci.yml/badge.svg" alt="CI">
-    <img src="https://img.shields.io/pypi/v/html-golive?color=7da98c" alt="PyPI">
-    <img src="https://img.shields.io/pypi/pyversions/html-golive?color=7da98c" alt="Python">
-    <img src="https://img.shields.io/badge/license-MIT-8b9e92" alt="MIT">
+    <a href="https://github.com/Songhonglei/html-golive/actions/workflows/ci.yml">CI ↗</a>
+    <a href="https://pypi.org/project/html-golive/0.10.0/">PyPI 0.10.0</a>
+    <span class="runtime">Python 3.9+</span>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/LICENSE">MIT</a>
   </div>
 </div></header>
 
 <section id="why"><div class="wrap">
   <p class="section-label">01 / YOUR INFRASTRUCTURE</p>
   <h2>Why it exists</h2>
-  <p class="sub">
-    You have an HTML file — a report, a dashboard, an internal tool — and you need
-    it on a URL your colleagues can open. The usual answers are a cloud platform
-    that can't touch your data, or a bare nginx that gives you nothing but a file
-    server. html-golive is the middle ground: run it yourself, keep everything
-    inside your network, and still get the conveniences you expect.
-  </p>
+  <p class="sub">Start with a single HTML file and SQLite. When more people join, decide who can see the page, submit a record or approve a release.</p>
   <div class="grid">
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h3>Your data stays put</h3>
       <p>Runs entirely on your own machine or server. No account, no telemetry, no outbound calls by default — works airgapped.</p></div>
@@ -249,11 +245,11 @@ footer a{color:var(--muted)}
   <p class="sub">Publishing, security scanning, role-based site permissions, four databases and an admin workspace — in one toolkit.</p>
   <div class="grid">
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2"/><path d="m12 15-3-3a22 22 0 0 1 2-4A13 13 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2Z"/><path d="M9 12H4s.5-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.5 4-2c1.1-1.6 0-5 0-5"/><circle cx="16" cy="8" r="1.5"/></svg></span><h3>Publish &amp; roll back</h3>
-      <p>Every publish snapshots the previous version. <code>golive rollback</code> returns to any of them instantly.</p></div>
+      <p>Restore a retained snapshot with <code>golive rollback</code>. Page rollback leaves business records and current permissions in place.</p></div>
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></svg></span><h3>Security scanning &amp; publish protection</h3>
       <p>Detect API keys, private keys, database credentials and sensitive personal data before publishing. Strong credential hits block publication. Editor saves and imports run the same scanner, with extensible rules and optional LLM review.</p></div>
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><path d="m12 13 8 8M16 17l3-3M18 19l3-3"/></svg></span><h3>Identity &amp; site permissions</h3>
-      <p>Token or OIDC authentication, with separate owner, maintainer and superadmin roles. Site management and permission changes are recorded in the audit log.</p></div>
+      <p>Use verified OIDC for private pages. Assign viewing, submission, editing and data management separately from site maintenance.</p></div>
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg></span><h3>A database for static pages</h3>
       <p>A stable <code>window.TemplateAPI</code> provides CRUD. SQLite / PG / MySQL use a server proxy; Supabase uses public keys governed by RLS.</p></div>
     <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-4L4 15zM4 15l5 4"/></svg></span><h3>Edit in the browser</h3>
@@ -271,9 +267,23 @@ footer a{color:var(--muted)}
 
 <section id="admin"><div class="wrap">
   <p class="section-label">03 / THE WORKSPACE</p>
-  <h2>Your admin workspace</h2>
-  <p class="sub">Light/dark themes, English and Chinese, editable global settings and diagnostics for all four databases.</p>
-  <img src="assets/admin-portal.png" alt="Your admin workspace" loading="lazy" width="1440" height="1000" class="workspace-preview">
+  <h2>Review an update before it goes live</h2>
+  <p class="sub">Choose a review group, open its private preview and publish that exact version. The original address, permissions and data stay in place.</p>
+  <div class="review-layout">
+    <div class="review-steps">
+      <h3>Personal</h3>
+      <p>Host a report locally with SQLite.</p>
+      <h3>Team</h3>
+      <p>Private pages use local HTML, verified OIDC and separate HTTPS hosts. Connect SQLite, PostgreSQL or MySQL.</p>
+      <h3>Professional</h3>
+      <p>Add a dedicated preview host. Test static pages or SQLite apps with separate records.</p>
+      <a class="review-guide" href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">Team setup guide ↗</a>
+    </div>
+    <a href="assets/admin-workspace/team-en.png" target="_blank" rel="noopener"><img src="assets/admin-workspace/team-en.png" alt="Preview and site access controls" width="1440" height="1000" loading="lazy" class="workspace-preview"></a>
+  </div>
+  <details class="workspace-more"><summary>View the site list</summary>
+    <img src="assets/admin-portal.png" alt="Admin workspace" loading="lazy" width="1440" height="1000" class="workspace-preview">
+  </details>
 </div></section>
 
 <section id="quickstart"><div class="wrap">
@@ -283,8 +293,8 @@ footer a{color:var(--muted)}
   <div class="steps">
     <div class="step"><h3>Install</h3>
       <p>Python 3.9+. Use <code>html-golive[mysql]</code> for MySQL or <code>html-golive[postgres]</code> for PostgreSQL.</p>
-      <div class="term-wrap"><div class="snip"><span class="p">$</span> pip install html-golive</div>
-        <button class="copy" type="button" aria-label="Copy command: pip install html-golive" aria-live="polite" data-copy-done="Copied" data-copy-error="Select to copy" data-copy="pip install html-golive">Copy</button></div></div>
+      <div class="term-wrap"><div class="snip"><span class="p">$</span> python3 -m pip install html-golive==0.10.0</div>
+        <button class="copy" type="button" aria-label="Copy command: python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="Copied" data-copy-error="Select to copy" data-copy="python3 -m pip install html-golive==0.10.0">Copy</button></div></div>
     <div class="step"><h3>Publish a page</h3>
       <p>Point it at any HTML file. It scans for secrets, applies a style, bundles assets and registers the site.</p>
       <div class="term-wrap"><div class="snip"><span class="p">$</span> golive publish report.html --style minimal</div>
@@ -328,7 +338,7 @@ footer a{color:var(--muted)}
   <p class="section-label">06 / WORK WITH YOUR AGENT</p>
   <h2>Let your agent ship it</h2>
   <p class="sub">Use the CLI and bundled skill with an agent that can run commands. Publish, roll back, manage data and verify your setup; choose the skill directory for your agent.</p>
-  <div class="term-wrap"><div class="snip">python3 -m pip install html-golive<br>golive skill install<br>golive skill status</div></div>
+  <div class="term-wrap"><div class="snip">python3 -m python3 -m pip install html-golive==0.10.0<br>golive skill install<br>golive skill status</div></div>
   <div class="cta"><a class="btn primary" href="https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md">Agent setup &amp; usage guide →</a><a class="btn ghost" href="https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md">Four-backend setup &amp; acceptance</a></div>
 </div></section>
 
@@ -339,6 +349,12 @@ footer a{color:var(--muted)}
   <table>
     <tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
     <tr><td><code>publish</code></td><td>Scan, style, bundle and deploy an HTML file</td></tr>
+    <tr><td><code>publish --dry-run --json</code></td><td>Check a release without writes or AI calls</td></tr>
+    <tr><td><code>access</code></td><td>Inspect or change site access</td></tr>
+    <tr><td><code>link / checkout / diff</code></td><td>Link a project and compare versions</td></tr>
+    <tr><td><code>stage / candidate</code></td><td>Create or inspect a protected test version</td></tr>
+    <tr><td><code>promote / status</code></td><td>Publish a reviewed version and check the receipt</td></tr>
+    <tr><td><code>discard</code></td><td>Retire a preview and delete its test data</td></tr>
     <tr><td><code>list</code></td><td>Show every registered site with size and owner</td></tr>
     <tr><td><code>rollback</code></td><td>Restore a previous snapshot</td></tr>
     <tr><td><code>serve</code></td><td>Run the HTTP server and the admin portal</td></tr>
@@ -375,6 +391,8 @@ footer a{color:var(--muted)}
 <footer><div class="wrap">
   <div>MIT © 2026 Songhonglei · built with html-golive</div>
   <div class="foot-links">
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md">Roadmap</a>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">Release notes</a>
     <a href="index.zh.html" hreflang="zh-CN">中文</a>
     <a href="https://github.com/Songhonglei/html-golive">GitHub</a>
     <a href="https://pypi.org/project/html-golive/">PyPI</a>

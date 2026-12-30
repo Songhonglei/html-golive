@@ -1,16 +1,14 @@
 ---
 name: html-golive
-slug: html-golive
-displayName: html-golive
-description: Use when publishing, updating or rolling back self-hosted HTML sites with the local golive CLI, or configuring data storage and site access.
-version: 0.9.8
+description: Use when publishing, updating or rolling back self-hosted HTML sites with the local golive CLI, configuring data storage and site access, or reviewing and promoting a team preview.
+version: 0.10.0
 license: MIT
 homepage: https://github.com/Songhonglei/html-golive
 ---
 
 # html-golive
 
-This Skill targets html-golive 0.9.8. Install the matching CLI from PyPI with `python -m pip install "html-golive==0.9.8"`, and keep the running service and installed Skill on the same version. Use the matching 0.9.8 release assets for manual Skill installation.
+This Skill targets html-golive 0.10.0. Install the matching CLI from PyPI with `python -m pip install "html-golive==0.10.0"`, and keep the running service and installed Skill on the same version. Use the matching 0.10.0 release assets for manual Skill installation.
 
 ## Scope and prerequisites
 
@@ -50,6 +48,10 @@ or a version mismatch, see [installation and checks](references/workflow-details
 - [Troubleshoot](references/workflow-details.md#troubleshooting).
   Check the [CLI reference](references/cli.md) for commands and options.
 
+- [Team publishing and conflict recovery](references/cli.md#team-publishing).
+  Use a linked project for concurrent updates. Distinguish a local preview from
+  an authenticated test version. Publish a reviewed version only by candidate ID.
+
 ## Action boundaries
 
 - Confirm the target and plan before overwriting a live site. For
@@ -62,4 +64,4 @@ or a version mismatch, see [installation and checks](references/workflow-details
   findings cannot be waived. Ask the user to remove or replace the
   sensitive value without repeating it.
 - Report the actual CLI result and URL. If a write is uncertain, inspect
-  the site before retrying.
+  the operation with `golive status OPERATION_ID --json` before retrying.

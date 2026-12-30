@@ -1,5 +1,7 @@
 # Security scanning
 
+In 0.10.0 the admin rule tester, editor and CLI use the effective built-in, YAML and admin rules. Manage rules at **Admin → Security scan**. Use `security.extra_rules` for additional YAML and `GOLIVE_LLM_API_KEY` for the runtime secret. Preflight never calls the model. [Publishing guide](release-0.10.0.md).
+
 Every `golive publish` runs a rule-based scan before anything goes live.
 
 ## Verdicts

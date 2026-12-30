@@ -1,6 +1,10 @@
 # 管理后台：静雅控制台
 
-设计与验证日期：2026-10-14。截图已按 0.9.6 文档补丁重新采集，展示 0.9.5 的当前界面。实现位于 `golive/server/admin_ui.py`，已整合到 0.9.5，基于 0.9.4 最新发布代码；下文分轮次保留设计验证记录。
+0.10.0 截图由真实 Chrome 从临时实例采集，使用合成站点和测试身份。站点详情可设置访问范围、成员与组授权。在启用独立预览主机后，可从同一处打开预览和发布已验收版本。下方保留历次设计和验证记录。
+
+![团队预览与授权](assets/admin-workspace/team-zh.png)
+
+[英文界面](assets/admin-workspace/team-en.png) · [预览设置](preview-promotion.zh-CN.md) · [私有站点](private-sites.zh-CN.md)
 
 ## 侧栏与连接诊断修复
 

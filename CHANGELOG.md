@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.0] - 2026-12-30
+
+- Add verified OIDC private sites, member and group grants, isolated data access and protected recovery.
+- Keep model bindings consistent across publishing and rollback. Align live and CLI scanning and add read-only preflight.
+- Link and check out projects, compare artifacts, guard concurrent updates and reconcile write receipts.
+- Stage a protected static or SQLite preview and promote its exact HTML without replacing production data.
+- Reduce redundant CI runs and retry only confirmed macOS runner capacity failures.
+
 ## [0.9.8] - 2026-11-07
 
 - Wait for the final Docker MySQL TCP listener during sandbox startup; the image's temporary initialization socket no longer signals readiness prematurely.

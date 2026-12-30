@@ -1,6 +1,6 @@
 # OpenGoLive 团队发布方案
 
-状态：M1–M4 分阶段实施，发布状态见跟踪单 · 基线：0.9.8 · 跟踪：[Issue #22](https://github.com/Songhonglei/html-golive/issues/22) · [验收计划](team-publishing-acceptance.zh-CN.md)
+状态：M1–M4 已合入 [0.10.0](release-0.10.0.md) · [Issue #22](https://github.com/Songhonglei/html-golive/issues/22) · [验收计划](team-publishing-acceptance.zh-CN.md) · [验收记录](team-publishing-results.zh-CN.md)
 
 ## 目标与交付顺序
 

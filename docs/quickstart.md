@@ -1,6 +1,8 @@
 # Quickstart
 
-## Zero-config single machine (v0.1)
+## Zero-config single machine
+
+[Team publishing in 0.10.0](release-0.10.0.md) · [在另一台 Mac 验证](verify-mac.zh-CN.md)
 
 ```bash
 pip install html-golive        # + 'html-golive[image]' for image compression

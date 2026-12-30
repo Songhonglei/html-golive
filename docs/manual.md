@@ -48,6 +48,7 @@ golive serve                       # → http://localhost:8787/hello
 
 | Task | Command |
 |---|---|
+| Check a publication without writing | `golive publish x.html --slug foo --dry-run --json` |
 | Preview locally (hot reload) | `golive preview draft.html` |
 | Publish a file / folder / zip | `golive publish x.html --slug foo` |
 | Update an existing site | `golive publish new.html --update foo` |

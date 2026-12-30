@@ -18,6 +18,10 @@ ROLES = {"view": {"GET"}, "submit": {"POST"}, "edit": {"GET", "POST", "PATCH"},
 SCOPES = ("public", "authenticated", "restricted")
 
 
+class ModelConflict(ValueError):
+    """The proposed bindings cannot be activated under the site policy."""
+
+
 class AccessUnavailable(RuntimeError):
     """A missing control store cannot grant public access."""
 
@@ -175,24 +179,27 @@ def check_write(site_id, html, current):
     if policy:
         check_private_html(html, get_config())
         if set(policy["models"]) != set(models):
-            raise ValueError("Check model compatibility before replacing this page")
+            raise ModelConflict("Check model compatibility before replacing this page")
     elif set(models) & protected_models(current):
-        raise ValueError("A model belongs to a private site")
+        raise ModelConflict("A model belongs to a private site")
 
 
 def check_ownership(site_id, models, registry, storage, current):
     from golive.backends.registry import paginated_registry_list
     reserved = protected_models({key: value for key, value in current.items() if key != site_id})
     if reserved.intersection(models):
-        raise ValueError("Model already protected by another site")
+        raise ModelConflict("Model already protected by another site")
     if not models:
         return
-    for other in paginated_registry_list(registry):
-        if other["site_id"] == site_id:
-            continue
-        page = storage.read(other["site_id"])
-        if set(models).intersection(template_api.model_codes(page)):
-            raise ValueError("Migrate the shared model to a dedicated model first")
+    check_other_pages(models, (storage.read(other["site_id"]) for other in
+                               paginated_registry_list(registry) if other["site_id"] != site_id))
+
+
+def check_other_pages(models, pages):
+    proposed = set(models)
+    for page in pages:
+        if proposed.intersection(template_api.model_codes(page)):
+            raise ModelConflict("Migrate the shared model to a dedicated model first")
 
 
 def change(site, data, registry, storage, actor):
@@ -289,7 +296,7 @@ def initial_policy(site, html, visibility, role, registry, storage):
             from golive.backends.factory import get_template_store
             store = get_template_store()
             if any(store.count(code) for code in policy["models"]):
-                raise ValueError("New private sites require unused models")
+                raise ModelConflict("New private sites require unused models")
         save(sid, policy, "local CLI")
 
 

@@ -230,3 +230,52 @@ def test_configuration_and_manifest_boundaries(team, monkeypatch):
     team.cfg.auth.provider = "none"
     with pytest.raises(ValueError, match="verified OIDC"):
         site_access.validate_config(team.cfg)
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres", "mysql"])
+def test_private_preflight_checks_existing_pages_and_rows(team, backend, monkeypatch, capsys):
+    """A new private site must not take over a shared model or existing rows."""
+    if backend != "sqlite" and not os.environ.get(
+            {"mysql": "GOLIVE_MYSQL_DSN", "postgres": "GOLIVE_PG_DSN"}[backend]):
+        pytest.skip("isolated SQL service unavailable")
+    monkeypatch.setattr(config, "load_config", lambda **kw: team.cfg)
+    team.cfg.data.backend = backend
+    team.cfg.data.templates_table = "preflight_" + uuid.uuid4().hex[:12]
+    args = ["publish", str(team.src), "--slug", "new-site", "--owner", OWNER,
+            "--access", "restricted", "--json"]
+
+    def check(model, code):
+        def files():
+            return {p: p.read_bytes() for p in paths.peek_home().rglob("*") if p.is_file()}
+
+        before = files()
+        capsys.readouterr()
+        rc = cli.main(args + ["--data-model", model, "--dry-run"])
+        result = json.loads(capsys.readouterr().out)
+        assert result["code"] == code
+        assert (rc == 0) == (code == "ok")
+        assert files() == before
+
+    check("unused", "ok")
+    assert cli.main(["publish", str(team.src), "--slug", "public-site",
+                     "--data-model", "shared,other"]) == 0
+    check("free,other", "model_conflict")
+    store = get_template_store()
+    store.create("historical", "existing row")
+    check("historical", "model_conflict")
+    check("unused", "ok")
+    assert store.count("historical") == 1
+    assert not team.registry.resolve("new-site")
+    assert cli.main(args + ["--data-model", "shared"]) == 1
+    assert json.loads(capsys.readouterr().out)["code"] == "model_conflict"
+
+
+def test_private_preflight_does_not_inherit_models_for_static_replacements(team, monkeypatch, capsys):
+    monkeypatch.setattr(config, "load_config", lambda **kw: team.cfg)
+    create(team, "bound")
+    team.src.write_text("<p>Plain HTML without a data layer</p>")
+    capsys.readouterr()
+    args = ["publish", str(team.src), "--update", "ledger", "--json"]
+    assert cli.main(args + ["--dry-run"]) == 1
+    assert json.loads(capsys.readouterr().out)["code"] == "model_conflict"
+    assert cli.main(args + ["--dry-run", "--data-model", "bound"]) == 0

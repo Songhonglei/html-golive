@@ -2,6 +2,8 @@
 
 Release update 2026-11-07: the implemented P0–P3 first-slice work is included in 0.9.8. The detailed entries below retain their historical implementation and acceptance context. See [release scope](release-0.9.8.md) for current distribution and limitations.
 
+The proposed team publishing follow-up is documented in the [implementation plan](team-publishing-plan.zh-CN.md) and [acceptance plan](team-publishing-acceptance.zh-CN.md) (Chinese).
+
 Updated: 2026-11-06. [中文版](roadmap.zh-CN.md)
 
 Prioritize reliable single-instance, intranet and AI Agent publishing: deliver the accepted fixes, make upgrades/recovery and automation failures verifiable, then expand collaboration and infrastructure. Work follows milestone gates rather than unconfirmed dates. The implemented first slice is delivered in `0.9.8`; future release dates follow their acceptance gates.

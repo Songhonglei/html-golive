@@ -112,6 +112,18 @@ def test_preview_http_isolation_and_exact_promotion(preview):
     assert store.get(prod["id"]) == prod and store.count("notes") == 1
     assert t.registry.resolve("ledger")["site_id"] == t.sid and site_access.policies() == policy
     assert t.call(path, maint, host="review").status_code == 404
+    # An old drawer must not silently switch from discarding an active
+    # preview to purging a retired candidate's test evidence.
+    from golive.core import candidates
+    new = t.call(endpoint, admin, "POST", host="admin", json=payload).json()
+    assert t.call(endpoint + "/" + cid + "/discard", admin, "POST",
+                  host="admin", json={}).status_code == 409
+    assert t.call(endpoint + "/" + cid + "/promote", owner, "POST",
+                  host="admin", json={}).status_code == 409
+    assert candidates.test_path(cid).exists()
+    assert candidates.find(t.sid)["candidate_id"] == new["candidate_id"]
+    assert t.run("discard", t.sid, cid)["status"] == "published"
+    assert not candidates.test_path(cid).exists()
     assert cli.main(["rollback", "ledger", "--yes"]) == 0
     assert t.storage.read(t.sid) == old and store.get(prod["id"]) == prod
 

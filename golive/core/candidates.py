@@ -312,6 +312,15 @@ def execute(action, ref, identity, *, cid=None, source=None, group="", model="",
             raise pub.Blocked("candidate_not_found")
         if action == "candidate":
             return row
+        # A drawer action targets the displayed active version. Archival
+        # cleanup and historical receipt lookup are separate CLI operations.
+        if previous_id is not None and row["status"] != "active":
+            if action == "discard" or find(sid):
+                raise pub.Blocked("candidate_inactive")
+            if action == "promote" and row["status"] == "published":
+                receipt = pub.lookup_operation(row["published_operation"])
+                if pub.version(sid) != receipt.get("published_at"):
+                    raise pub.Blocked("baseline_conflict")
         if action == "discard":
             return _discard(row, actor)
         if action == "promote":

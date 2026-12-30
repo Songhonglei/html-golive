@@ -30,7 +30,8 @@ def admin(identity, site, method, rest, payload):
     try:
         result = candidates.execute(action, site["site_id"], identity, cid=cid,
                                     source=payload.get("html"), group=payload.get("group", ""),
-                                    expected=payload.get("baseline"), previous_id=payload.get("previous") or "")
+                                    expected=payload.get("baseline"),
+                                    previous_id=(payload.get("previous") or "") if action == "stage" else cid)
         return (200 if result["ok"] else 503), result
     except pub.Blocked as exc:
         status = {"forbidden": 403, "candidate_not_found": 404, "baseline_conflict": 409,

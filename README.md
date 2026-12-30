@@ -11,26 +11,21 @@
 
 [Release notes](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [Install on a Mac](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent guide](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [中文](https://github.com/Songhonglei/html-golive/blob/main/README.zh-CN.md)
 
-### 30-second quickstart
+### Publish a report locally
+
+Activate a Python 3.9+ virtual environment, then run these commands in the folder containing `report.html`.
 
 ```bash
-python3 -m pip install html-golive==0.10.0 && golive init
-```
-
-That sets up everything and prints live URLs — open one and you're done.
-Then publish your own page:
-
-```bash
-golive publish report.html --name "Q3 Report" --slug q3
-# → http://localhost:8787/q3
+python3 -m pip install html-golive==0.10.0
+golive publish report.html --slug q3
+golive serve start --host 127.0.0.1
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg" alt="install, publish and serve an HTML page in three commands" width="760">
+  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.0" alt="Install html-golive 0.10.0, publish a report, start the local server and fetch the page" width="760">
 </p>
 
-Something not working? Run `golive verify` and paste the output into an issue.
-For optional real-browser, SQL and restart checks, see [full acceptance and diagnostics](https://github.com/Songhonglei/html-golive/blob/main/docs/acceptance.md).
+Open the [report](http://localhost:8787/q3) or the [admin workspace](http://localhost:8787/admin). This server listens on your machine only. Stop it with `golive serve stop`.
 
 ---
 
@@ -67,18 +62,10 @@ dark/light themes, English and Chinese (toggle top-right).</sub>
 
 ## Why html-golive
 
-- **One command, one URL.** No build step, no server code, no cloud
-  account. `golive publish` → share the link.
-- **Everything becomes a single file.** Folders and zips are bundled —
-  CSS/JS inlined, images compressed and embedded (or uploaded through
-  your own image host).
-- **Static pages, real data.** Publish a plain HTML file that reads and
-  writes a real database via `window.TemplateAPI` /
-  `window.SupabaseAPI` — no backend code required.
-- **Own your stack.** Runs entirely on your infrastructure. No outbound
-  calls at publish/serve time ([details](#network-behavior)).
-- **Production habits built in.** Slug collision checks, 10-snapshot
-  rollback, credential/PII scanning on every publish, audit log.
+- **Keep a stable URL.** Use `golive publish report.html --update q3` when the next report is ready.
+- **Store form entries.** Use `window.TemplateAPI` with local SQLite by default. Give people permission to submit a form without reading other responses.
+- **Review an update first.** With a dedicated preview host, reviewers can test a static page or SQLite app before the owner publishes that exact version.
+- **Restore an earlier page.** Local storage keeps the last 10 snapshots by default. Rolling back the page preserves current permissions and business records.
 
 ## Quickstart
 
@@ -366,12 +353,9 @@ Lookup order: `--config <path>` → `$GOLIVE_CONFIG` → `./golive.yaml` →
 
 ### Network behavior
 
-golive makes **no outbound calls** at publish/serve time. Exceptions:
-`golive clone <url>` fetches the target page; `golive preview` downloads
-a one-time Tailwind cache from `cdn.tailwindcss.com` on first run (fails
-silently offline); injected styles reference public font CDNs
-(override with `GOLIVE_FONT_CDN_BASE`); your own uploader command and
-configured backends.
+The default local file and SQLite setup runs on your machine. OIDC, external databases, remote storage, image uploaders and optional AI review contact the services you configure. Preflight can check database connectivity, but skips uploads and AI calls.
+
+`golive clone` fetches the target URL. On first use, `golive preview` attempts to cache Tailwind. External page assets and fonts in injected styles may make browser requests. Set `GOLIVE_FONT_CDN_BASE` to use your own font mirror.
 
 ## Data layer: give static pages a database
 

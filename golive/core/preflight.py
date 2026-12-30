@@ -49,9 +49,22 @@ def inspect_source(args, report):
         return "site_not_found"
     target = target or {}
     slug = (args.slug or target.get("slug") or "").lower()
+    from golive.core import site_access
+    current = site_access.policies()
+    policy = current.get(target.get("site_id"))
+    scope = policy["visibility"] if policy else (args.access or "public")
     report.update(site_id=target.get("site_id"), slug=slug, data_backend=cfg.data.backend,
-                  access_scope="public", environment="production",
+                  access_scope=scope, environment="production",
                   action="update" if args.update else "create")
+    if args.update and args.access:
+        return "use_access_command"
+    if scope != "public":
+        if not target and not args.owner:
+            return "owner_required"
+        try:
+            site_access.validate_config(cfg)
+        except ValueError:
+            return "private_setup_required"
     if slug:
         if not check_format(slug)[0] or check_reserved(slug)[0]:
             return "invalid_slug"
@@ -59,6 +72,8 @@ def inspect_source(args, report):
         if occupied and occupied["site_id"] != target.get("site_id"):
             return "slug_taken"
     html = _load_source_html(args.source, args.entry, allow_upload=False)
+    if scope != "public":
+        site_access.check_private_html(html, cfg)
     if args.style:
         from golive.core.css_style_enhancer import STYLE_MAP, inject_css, load_css
         if args.style not in STYLE_MAP:
@@ -88,6 +103,10 @@ def inspect_source(args, report):
             with sql_connect(cfg, cfg.data.backend) as conn:
                 conn.execute("SELECT 1").fetchone()
             report["checks"]["connection"] = "passed"
+    if policy and set(report.get("models", [])) != set(policy["models"]):
+        return "model_conflict"
+    if not policy and set(report.get("models", [])) & site_access.protected_models(current):
+        return "model_conflict"
     return "ok"
 
 

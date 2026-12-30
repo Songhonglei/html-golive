@@ -74,6 +74,12 @@ class LocalStorage:
             return self._publish(html, site_id, backup_previous)
 
     def _publish(self, html, site_id, backup_previous, source_type=None):
+        from golive.core import site_access
+        with site_access.guard():
+            site_access.check_write(site_id, html, site_access.policies())
+            return self._commit(html, site_id, backup_previous, source_type)
+
+    def _commit(self, html, site_id, backup_previous, source_type):
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)

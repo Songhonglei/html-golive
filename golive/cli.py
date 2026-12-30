@@ -152,7 +152,11 @@ def cmd_publish(args) -> int:
         return 2
     try:
         return _publish_site(args)
-    except (ValueError, OSError, RuntimeError):
+    except ValueError as error:
+        from golive.core.cli_output import redact_failure
+        print(redact_failure(str(error)), file=sys.stderr)
+        return 1
+    except (OSError, RuntimeError):
         print("Publication failed. Check site state and security rules.", file=sys.stderr)
         return 1
 
@@ -162,7 +166,24 @@ def _publish_site(args) -> int:
     registry = get_registry()
     storage = get_storage()
 
-    html = _load_source_html(args.source, args.entry)
+    from golive.core import site_access
+    from golive.config import get_config
+    previous = registry.resolve(args.update) if args.update else None
+    current = site_access.policies()
+    policy = current.get(previous["site_id"]) if previous else None
+    access = getattr(args, "access", None)
+    if args.update and access:
+        print("Use golive access to change an existing site's access.", file=sys.stderr)
+        return 1
+    private = policy is not None or access in ("authenticated", "restricted")
+    if private:
+        site_access.validate_config(get_config())
+        if not args.update and not args.owner:
+            print("Set --owner for a new private site.", file=sys.stderr)
+            return 1
+    html = _load_source_html(args.source, args.entry, allow_upload=not private)
+    if private:
+        site_access.check_private_html(html, get_config())
     if isinstance(storage, LocalStorage):
         storage.source_type = _source_type_of(args.source)
 
@@ -245,10 +266,14 @@ def _publish_site(args) -> int:
         if enable_editor:
             html = _apply_editor_layer(html, site, registry, enable_now=True)
         try:
+            if private:
+                site_access.initial_policy(site, html, access, args.data_role, registry, storage)
             storage.publish(html, site["site_id"], backup_previous=False)
         except Exception:
             if isinstance(storage, LocalStorage) and not storage.exists(site["site_id"]):
                 registry.delete(site["site_id"])
+                if private:
+                    site_access.cancel_new_site(site["site_id"])
             raise
         print(t("publish.published", name=site['name']))
 
@@ -268,7 +293,9 @@ def _publish_site(args) -> int:
     from golive.config import get_config
     _path = f"/{site['slug']}" if site.get("slug") else f"/s/{site['site_id']}"
     _urls = share_urls(_path, args.port, get_config())
-    if _urls["public"]:
+    if private:
+        print("Private site:", get_config().server.private_base + _path)
+    elif _urls["public"]:
         print(t("publish.url.public", url=_urls["public"]))
     else:
         print(t("publish.url.local", url=_urls["local"]))
@@ -543,6 +570,42 @@ def _apply_editor_layer(html: str, site: dict, registry,
 
 # ═════════════════════════════════ list ═════════════════════════════════════
 
+def cmd_access(args) -> int:
+    """Local operator entry point; an omitted visibility is read-only."""
+    import json
+    from golive.backends.factory import get_registry, get_storage
+    from golive.core import site_access
+    from golive.server.admin_api import _site_records
+    registry = get_registry()
+    site = registry.resolve(args.site)
+    if not site:
+        print("Unknown site", file=sys.stderr)
+        return 1
+    sid = site["site_id"]
+    try:
+        current = site_access.policies().get(sid)
+        if not args.visibility:
+            old = _site_records(sid).get("policy") or {}
+            print(json.dumps({"site_id": sid, "access": current or {"visibility": "public"},
+                              "pending_legacy_scope": old.get("visibility") if not current and
+                              old.get("visibility") in ("restricted", "authenticated") else None}))
+            return 0
+        data = {"visibility": args.visibility, "previous": current, "role": args.data_role,
+                "confirm_public": args.confirm_public}
+        for field in ("members", "groups"):
+            entries = {}
+            for pair in getattr(args, field):
+                name, role = pair.rsplit("=", 1)
+                entries[name] = role
+            data[field] = entries
+        result = site_access.change(site, data, registry, get_storage(), "local CLI")
+        print(json.dumps({"site_id": sid, "access": result}))
+        return 0
+    except (ValueError, OSError, RuntimeError) as exc:
+        print("Access update failed:", str(exc), file=sys.stderr)
+        return 1
+
+
 def cmd_list(args) -> int:
     from golive.backends.factory import get_registry
     from golive.backends.registry import paginated_registry_list
@@ -603,7 +666,12 @@ def cmd_rollback(args) -> int:
             print(t("rollback.cancelled"))
             return 0
 
-    storage.rollback(site["site_id"], target["ts"])
+    try:
+        storage.rollback(site["site_id"], target["ts"])
+    except (ValueError, OSError, RuntimeError):
+        print("Rollback blocked. Check site permissions, model bindings and the selected snapshot.",
+              file=sys.stderr)
+        return 1
     if not isinstance(storage, LocalStorage):
         _record_manifest(storage.read(site["site_id"]), site["site_id"], args, "rollback")
     registry.touch(site["site_id"])
@@ -2557,6 +2625,9 @@ def main(argv=None) -> int:
     # publish
     p = sub.add_parser("publish", help=t("arg.publish.help"))
     p.add_argument("source", help=t("arg.publish.source"))
+    from golive.core.site_access import SCOPES, ROLES
+    p.add_argument("--access", choices=SCOPES, help="Access for a new site")
+    p.add_argument("--data-role", choices=ROLES, default="view", help="Signed-in data role")
     p.add_argument("--dry-run", action="store_true", help="Check publication without writing or calling AI")
     p.add_argument("--json", action="store_true", help="Print structured preflight results with --dry-run")
     p.add_argument("--name", default="", help=t("arg.publish.name"))
@@ -2586,6 +2657,15 @@ def main(argv=None) -> int:
     p.add_argument("--port", type=int, default=DEFAULT_SERVE_PORT,
                    help=t("arg.publish.port"))
     p.set_defaults(func=cmd_publish)
+
+    p = sub.add_parser("access", help="Inspect or replace a site access policy")
+    p.add_argument("site")
+    p.add_argument("--visibility", choices=SCOPES)
+    p.add_argument("--data-role", choices=ROLES, default="view")
+    p.add_argument("--member", dest="members", action="append", default=[], metavar="EMAIL=ROLE")
+    p.add_argument("--group", dest="groups", action="append", default=[], metavar="GROUP_ID=ROLE")
+    p.add_argument("--confirm-public", metavar="SITE_ID")
+    p.set_defaults(func=cmd_access)
 
     # list
     p = sub.add_parser("list", help=t("arg.list.help"))

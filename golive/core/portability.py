@@ -132,6 +132,10 @@ def export_archive(
     storage = get_storage(cfg)
     data_store = get_template_store(cfg) if not sites_only else None
 
+    from golive.core import site_access
+    protected = site_access.policies()
+    if protected and (data_only or site_filter):
+        raise ValueError("Protected data requires a complete site and data archive")
     # ── gather registry rows ──────────────────────────────────────────────
     if data_only:
         registry_rows = []
@@ -217,6 +221,16 @@ def export_archive(
             "html_files": len(html_files),
         },
     }
+
+    if protected:
+        if any(sid not in html_files for sid in protected):
+            raise ValueError("A protected page is missing. Restore its content before exporting.")
+        if protected != site_access.policies():
+            raise ValueError("Access changed during export. Retry with all writers paused.")
+        manifest["protected_sites"] = protected
+        for row in registry_rows:
+            if row["site_id"] in protected:
+                row["requires_access"] = True
 
     # ── write archive ─────────────────────────────────────────────────────
     if output_path is None:
@@ -677,6 +691,36 @@ def import_archive(
         if ans not in ("y", "yes"):
             print("  Cancelled.")
             return {"cancelled": True}
+
+    # Install protections before restoring any page or business row. Membership
+    # belongs to the target control store and is never granted by an archive.
+    from golive.core import site_access
+    protected = manifest.get("protected_sites", {})
+    expected = {row["site_id"] for row in registry_rows if row.get("requires_access")}
+    if not isinstance(protected, dict) or set(protected) != expected:
+        raise ArchiveValidationError("Incomplete site protection metadata")
+    with site_access.guard(exclusive=True):
+        current = site_access.policies()
+        if protected:
+            if current or _registry_total(registry) or (data_store and data_store.total_count()):
+                raise ValueError("Restore protected sites into an empty target with matching groups")
+            checked = {}
+            for sid, policy in protected.items():
+                if sid not in html_map or not isinstance(policy, dict):
+                    raise ArchiveValidationError("Missing protected page or access policy")
+                html = html_map[sid]
+                site_access.check_private_html(html, cfg)
+                from golive.inject.template_api import model_codes
+                entry = site_access.build_policy(policy, model_codes(html))
+                if entry != policy or entry["visibility"] == "public":
+                    raise ArchiveValidationError("Protected site bindings do not match the archive")
+                if set(entry["models"]) & site_access.protected_models(checked):
+                    raise ArchiveValidationError("Conflicting protected models")
+                checked[sid] = entry
+            for sid, entry in checked.items():
+                site_access.save(sid, entry, "local restore")
+        elif current:
+            raise ValueError("Use an empty target to restore an archive with separate access state")
 
     # ── import registry rows ────────────────────────────────────────────────
     sites_imported = 0

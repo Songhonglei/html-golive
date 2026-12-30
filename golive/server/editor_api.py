@@ -140,6 +140,14 @@ def save_content(site: dict, html: str, editor: str,
         return 501, {"error": "Storage does not support atomic conditional editing",
                      "code": "conditional_write_unsupported"}
 
+    from golive.core import site_access
+    policy = site_access.policies().get(site_id)
+    if policy and policy["models"]:
+        from golive.inject import template_api
+        if set(template_api.model_codes(html)) != set(policy["models"]):
+            return 422, {"error": "Site model bindings changed"}
+        html = template_api.inject_into_html(html, ",".join(policy["models"]), cfg=cfg)
+
     # keep the editor layer working after save: re-inject before persisting
     # (the client strips editor UI from the DOM before upload)
     from golive.inject import editor as editor_inject

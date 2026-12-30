@@ -121,6 +121,12 @@ class GroupStore:
                 (email.strip().lower(), site_id))}
         return 'maintainer' if 'maintainer' in roles else ('viewer' if 'viewer' in roles else '')
 
+    def memberships(self, email):
+        with self._conn() as conn:
+            return [row[0] for row in conn.execute(
+                "SELECT group_id FROM permission_group_members WHERE email=?",
+                (email.strip().lower(),))]
+
     def requires_identity(self, site_id):
         with self._conn() as c:
             return c.execute("SELECT 1 FROM permission_group_sites WHERE site_id=?", (site_id,)).fetchone() is not None

@@ -37,6 +37,8 @@ from golive.backends.auth.token import get_auth_provider
 from golive.backends.registry.sqlite_store import SqliteRegistry
 from golive.backends.storage.local import LocalStorage
 from golive.i18n import t
+from golive.core import site_access
+from golive.config import get_config
 
 DEFAULT_PORT = 8787
 
@@ -47,7 +49,10 @@ def _state_errors(method):
     def wrapped(self):
         from golive.backends.auth.state_store import StateUnavailable
         try:
-            return method(self)
+            if self._route_origin():
+                return method(self)
+        except site_access.AccessUnavailable:
+            self._send_json(503, {"error": "Site access state unavailable"})
         except StateUnavailable:
             self._send_json(503, {'error': 'session store unavailable',
                                   'code': 'session_store_unavailable'})
@@ -120,11 +125,66 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
     auth = None          # token provider (GOLIVE_TOKEN) for /api/sites
     oidc = None          # OIDCAuth | None
 
+    channel = "legacy"
+    private_oidc = None
+
+    def _route_origin(self):
+        import ssl
+        cfg = get_config()
+        path = urllib.parse.urlsplit(self.path).path.rstrip("/") or "/"
+        if path == "/health":
+            return True
+        if not cfg.server.private_base and not cfg.server.admin_base:
+            if site_access.policies():
+                raise site_access.AccessUnavailable()
+            return True
+        try:
+            site_access.validate_config(cfg)
+        except ValueError as error:
+            raise site_access.AccessUnavailable() from error
+        domain = self.headers.get("Host", "").lower()
+        origin = "https://" + domain
+        self.channel = next((k for k, v in site_access.origins(cfg).items() if v == origin), "")
+        secure = isinstance(self.connection, ssl.SSLSocket) or (self._is_loopback() and self._is_secure())
+        if not secure or not self.channel:
+            self._send_json(403, {"error": "Use a configured HTTPS origin"})
+            return False
+        if self.channel == "private":
+            self.oidc = self.private_oidc
+        if self.command not in ("GET", "HEAD") and self.headers.get("Origin") != origin:
+            self._send_json(403, {"error": "Origin mismatch"})
+            return False
+        management = (path.startswith("/admin") or path.startswith("/api/admin")
+                      or path.startswith("/api/sites"))
+        auth = path.startswith("/auth/")
+        if self.channel == "private" and path.startswith("/api/sites/") and path.endswith("/content"):
+            ref = path.split("/")[3]
+            site = self.registry.resolve(ref)
+            if site and site["site_id"] in site_access.policies() and self._session_user():
+                return True
+        if ((management and self.channel != "admin") or
+                (auth and self.channel == "public") or
+                (self.channel == "admin" and not (auth or management or path == "/"))):
+            self._send_json(404, {"error": "Wrong origin"})
+            return False
+        if self.channel == "admin" and path == "/":
+            self._redirect("/admin")
+            return False
+        return True
+
+    def _available(self, site, policies, user):
+        policy = policies.get(site["site_id"])
+        if not policy:
+            return self.channel != "private"
+        return self.channel != "public" and bool(site_access.permissions(site, policy, user))
+
     # ── helpers ─────────────────────────────────────────────────────────────
 
     def _send(self, code: int, body: bytes, ctype: str = "text/html; charset=utf-8",
               extra_headers: dict = None):
         self.send_response(code)
+        if self.channel in ("admin", "private"):
+            extra_headers = dict(extra_headers or {}, **{"Cache-Control": "private, no-store"})
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -146,6 +206,25 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_site(self, site: dict):
+        with site_access.guard():
+            policy = site_access.policies().get(site["site_id"])
+            if bool(policy) != (self.channel == "private"):
+                self._send_json(404, {"error": "Unknown site"})
+                return
+            if policy:
+                user = self._session_user()
+                if not user:
+                    path = "/s/" + site["site_id"]
+                    if site.get("slug"):
+                        path = "/" + site["slug"]
+                    self._redirect(self.oidc.begin_login(return_to=path))
+                    return
+                if not site_access.permissions(site, policy, user):
+                    self._send_json(403, {"error": "Site access denied"})
+                    return
+            self._serve_page(site, policy)
+
+    def _serve_page(self, site, policy):
         try:
             content = self.storage.read(site["site_id"])
         except FileNotFoundError:
@@ -161,8 +240,26 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             content, count = re.subn(r'(?i)(<head\b[^>]*>)', lambda m: m[0] + meta, content, count=1)
             if not count:
                 content = meta + content
-        self._send(200, content.encode("utf-8"), extra_headers={
-            "ETag": revision, "Cache-Control": "no-store"})
+        headers = {"ETag": revision, "Cache-Control": "no-store"}
+        if policy:
+            from golive.inject import template_api
+            try:
+                site_access.check_private_html(content, get_config())
+            except ValueError as error:
+                raise site_access.AccessUnavailable() from error
+            if set(template_api.model_codes(content)) != set(policy["models"]):
+                raise site_access.AccessUnavailable()
+            if policy["models"]:
+                import copy
+                cfg = copy.deepcopy(get_config())
+                cfg.data.api_base = "/api/data/" + site["site_id"]
+                content = template_api.inject_into_html(content, ",".join(policy["models"]), cfg=cfg)
+            headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "img-src data:; font-src data:; media-src data:; connect-src 'self'; "
+                "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+            headers["Referrer-Policy"] = "no-referrer"
+        self._send(200, content.encode("utf-8"), extra_headers=headers)
 
     def _session_user(self):
         if self.oidc is None:
@@ -243,8 +340,30 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(413, {"message": "body too large"})
                 return
         query = urllib.parse.parse_qs(parsed.query)
-        status, payload, headers = data_api.handle(
-            method, parsed.path, query, body, dict(self.headers))
+        with site_access.guard():
+            current = site_access.policies()
+            path = parsed.path
+            allowed = None
+            if self.channel == "private":
+                parts = path.strip("/").split("/")
+                if len(parts) != 4 or parts[:2] != ["api", "data"] or parts[2] not in current:
+                    self._send_json(404, {"message": "Unknown data binding"})
+                    return
+                sid = parts[2]
+                site = self.registry.get(sid)
+                user = self._session_user()
+                if not user:
+                    self._send_json(401, {"message": "Sign in to continue"})
+                    return
+                policy = current[sid]
+                if not site or not self.storage.exists(sid) or method not in site_access.permissions(site, policy, user):
+                    self._send_json(403, {"message": "Data access denied"})
+                    return
+                allowed = set(policy["models"])
+                path = "/api/data/" + parts[3]
+            status, payload, headers = data_api.handle(
+                method, path, query, body, dict(self.headers), allowed_models=allowed,
+                protected_models=site_access.protected_models(current))
         self._send_json(status, payload, extra_headers=headers or None)
 
     def _read_body(self, limit: int) -> bytes:
@@ -330,7 +449,9 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             # "total" that the admin portal and external scripts trust, so a
             # truncated read reports a wrong count rather than an empty one.
             from golive.backends.registry import paginated_registry_list
-            sites = paginated_registry_list(self.registry)
+            current = site_access.policies()
+            user = self._session_user()
+            sites = [s for s in paginated_registry_list(self.registry) if self._available(s, current, user)]
             self._send_json(200, {"sites": sites, "total": len(sites)})
             return
 
@@ -441,6 +562,9 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(code, {"error": msg})
             return
 
+        if site["site_id"] in site_access.policies():
+            self._send_json(403, {"error": "Inline private assets before publication"})
+            return
         data = self._read_body(editor_api.MAX_UPLOAD_BYTES)
         if data is None:
             self._send_json(413, {"error": "file too large"})
@@ -541,8 +665,8 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(401, {"error": f"login failed: {e}"})
                 return
             cookie = self.oidc.build_cookie(result["cookie_value"],
-                                            secure=self._is_secure())
-            self._redirect("/", extra_headers={"Set-Cookie": cookie})
+                                            secure=self.channel != "legacy" or self._is_secure())
+            self._redirect(result.get("return_to", "/"), extra_headers={"Set-Cookie": cookie})
             return
 
         if path == "/auth/logout":
@@ -572,7 +696,9 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         # Not list_all(limit=100): the index is how someone finds a page they
         # published, and a site missing from it looks like a lost site.
         from golive.backends.registry import paginated_registry_list
-        sites = paginated_registry_list(self.registry)
+        current = site_access.policies()
+        user = self._session_user()
+        sites = [s for s in paginated_registry_list(self.registry) if self._available(s, current, user)]
         rows = []
         for s in sites:
             label = html_mod.escape(s.get("name") or s["site_id"])
@@ -614,11 +740,19 @@ class _ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def make_server(host: str = "127.0.0.1", port: int = DEFAULT_PORT):
     from golive.backends.factory import get_registry, get_storage
-    handler = GoliveHandler
+    class Handler(GoliveHandler):
+        pass
+    handler = Handler
     handler.registry = get_registry()
     handler.storage = get_storage()
     handler.auth = get_auth_provider()
     handler.oidc = _make_oidc()
+    cfg = get_config()
+    if cfg.server.private_base or cfg.server.admin_base or site_access.policies():
+        site_access.validate_config(cfg)
+        from golive.backends.auth.oauth import OIDCAuth
+        handler.private_oidc = OIDCAuth(redirect_uri=cfg.server.private_base + "/auth/callback",
+                                        separate_origin=True)
     return _ThreadingServer((host, port), handler)
 
 

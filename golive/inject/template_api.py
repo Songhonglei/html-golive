@@ -369,7 +369,7 @@ def generate_js(model_code: str, data_version: str = "1.0.0",
     from datetime import datetime
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    codes = [c.strip() for c in model_code.split(",") if c.strip()]
+    codes = list(dict.fromkeys(c.strip() for c in model_code.split(",") if c.strip()))
     if not codes:
         raise ValueError("modelCode list is empty after splitting")
 
@@ -470,3 +470,8 @@ def detect_usage(html: str) -> bool:
     """True when the page calls TemplateAPI (outside our own injection)."""
     stripped = remove_from_html(html)
     return bool(re.search(r"\bTemplateAPI\s*\.", stripped))
+
+def model_codes(html: str) -> list:
+    """Canonical model names, including multi-model pages published before 0.9.9."""
+    raw = extract_model_code_from_html(html) or ""
+    return list(dict.fromkeys(c.strip() for c in raw.split(",") if c.strip()))

@@ -379,6 +379,8 @@ def _site_rollback(identity, site, body, registry, storage) -> tuple:
         storage.rollback(site["site_id"], ts)
     except FileNotFoundError as e:
         return _err(404, str(e))
+    except ValueError:
+        return _err(422, "Snapshot no longer meets the publication policy")
     registry.touch(site["site_id"])
     record(_who(identity), "site.rollback",
            site.get("slug") or site["site_id"],
@@ -899,7 +901,20 @@ def _rules_list(identity) -> tuple:
     store = _rules_store()
     rules = store.list_all()
     record(_who(identity), "rules.list", "", {"count": len(rules)})
-    return 200, {"rules": rules, "total": len(rules)}
+    from golive.config import get_config
+    from golive.backends.registry.settings_store import environment_locked_keys
+    from golive.backends.registry.scans_store import get_scans_store
+    cfg = get_config().security
+    llm = cfg.llm
+    blocks = get_scans_store().recent_blocks()
+    return 200, {
+        "rules": rules, "total": len(rules), "recent_blocks": blocks,
+        "ai_enabled": llm.configured and (cfg.ai_review_enabled or llm.strict_mode),
+        "ai_config": {"base_url": llm.base_url, "model": llm.model,
+                      "strict_mode": llm.strict_mode, "enabled": cfg.ai_review_enabled,
+                      "has_key": bool(llm.api_key), "key_env": llm.api_key_env,
+                      "locked": sorted(environment_locked_keys())},
+    }
 
 
 def _rules_add(body, identity) -> tuple:
@@ -959,8 +974,14 @@ def _rules_test(body, identity) -> tuple:
         return _err(400, "body.text is required")
     if len(text) > 100_000:
         return _err(400, "body.text too large (max 100KB)")
-    store = _rules_store()
-    result = store.test_text(text)
+    from golive.security.scanner import load_rules, scan_html
+    rules = load_rules()
+    scan = scan_html(text, rules)
+    hits = [{"rule_name": hit["name"], "strength": hit["strength"]}
+            for hit in scan.matched_details]
+    result = {"hits": hits, "total_hits": len(hits),
+              "total_rules_checked": sum(len(items) for items in rules.values()),
+              "verdict": "block" if scan.blocked else ("warn" if hits else "pass")}
     record(_who(identity), "rules.test", "",
            {"verdict": result["verdict"], "hits": len(result["hits"])})
     return 200, result

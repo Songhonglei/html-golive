@@ -23,6 +23,8 @@ class LocalStorage:
 
     # ── read ────────────────────────────────────────────────────────────────
 
+    source_type = "unknown"
+
     def site_path(self, site_id: str) -> Path:
         return get_sites_dir() / site_id / "index.html"
 
@@ -31,6 +33,8 @@ class LocalStorage:
 
     def read(self, site_id: str) -> str:
         p = self.site_path(site_id)
+        if p.with_name(".publishing").exists():
+            raise FileNotFoundError("Incomplete publication. Check and republish this site.")
         if not p.exists():
             raise FileNotFoundError(f"site content not found: {site_id}")
         return p.read_text(encoding="utf-8")
@@ -62,14 +66,50 @@ class LocalStorage:
                 current = None
             if current is None or expected_revision != current:
                 raise ContentConflict(current)
-            return self._publish(html, site_id, True)
+            return self._publish(html, site_id, True, source_type="editor")
 
     def publish(self, html: str, site_id: str, backup_previous: bool = True) -> Path:
         """Write site HTML; snapshot the previous version first."""
         with self._write_lock(site_id):
             return self._publish(html, site_id, backup_previous)
 
-    def _publish(self, html, site_id, backup_previous):
+    def _publish(self, html, site_id, backup_previous, source_type=None):
+        # The raw storage API is also used for file repair and drift diagnostics.
+        if not source_type and self.source_type == "unknown":
+            return self._replace(html, site_id, backup_previous)
+        from golive import __version__
+        from golive.backends.registry._records import content_sha256
+        from golive.backends.registry.sqlite_manifest import get_manifests
+        from golive.inject import layers_present, template_api
+        from golive.security.scanner import scan_html
+        if scan_html(html).blocked:
+            raise ValueError("Security scan blocked the final HTML")
+        models = template_api.model_codes(html)
+        store = get_manifests()
+        p = self.site_path(site_id)
+        previous = p.read_text(encoding="utf-8") if p.exists() else None
+        marker = p.with_name(".publishing")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch(mode=0o600)
+        try:
+            self._replace(html, site_id, backup_previous)
+            try:
+                store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
+                                   layers_present(html), models, __version__)
+            except Exception:
+                if previous is None:
+                    p.unlink(missing_ok=True)
+                else:
+                    self._replace(previous, site_id, False)
+                raise
+        except Exception:
+            if not p.exists() or p.read_text(encoding="utf-8") == previous:
+                marker.unlink(missing_ok=True)
+            raise
+        marker.unlink()
+        return p
+
+    def _replace(self, html, site_id, backup_previous):
         p = self.site_path(site_id)
         p.parent.mkdir(parents=True, exist_ok=True)
         if backup_previous and p.exists():
@@ -130,6 +170,10 @@ class LocalStorage:
     def rollback(self, site_id: str, snapshot_ts: str = "") -> Path:
         """Restore a snapshot (latest when ts empty). Current HTML is
         snapshotted first so a rollback is itself reversible."""
+        with self._write_lock(site_id):
+            return self._rollback_locked(site_id, snapshot_ts)
+
+    def _rollback_locked(self, site_id, snapshot_ts):
         snaps = self.list_snapshots(site_id)
         if not snaps:
             raise FileNotFoundError(f"no snapshots for site {site_id}")
@@ -145,5 +189,5 @@ class LocalStorage:
             target = snaps[0]
 
         html = target["path"].read_text(encoding="utf-8")
-        self.publish(html, site_id, backup_previous=True)
+        self._publish(html, site_id, True, source_type="rollback")
         return self.site_path(site_id)

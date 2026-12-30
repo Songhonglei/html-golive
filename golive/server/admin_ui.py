@@ -2073,21 +2073,26 @@ td.actions button:hover{
           <h3 data-i18n="security.ai.title"></h3>
           <div class="desc" data-i18n="security.ai.desc"></div>
           <div class="form-row">
-            <label data-i18n="security.ai.baseurl"></label>
+            <label for="ai-base-url" data-i18n="security.ai.baseurl"></label>
             <input type="text" id="ai-base-url"
                    placeholder="https://api.openai.com/v1">
           </div>
           <div class="form-row">
-            <label data-i18n="security.ai.model"></label>
+            <label for="ai-model" data-i18n="security.ai.model"></label>
             <input type="text" id="ai-model" placeholder="gpt-4o-mini">
           </div>
           <div class="form-row">
-            <label data-i18n="security.ai.apikey"></label>
+            <label for="ai-api-key" data-i18n="security.ai.apikey"></label>
             <input type="password" id="ai-api-key"
-                   data-i18n-ph="security.ai.key.ph">
+                   autocomplete="off" data-i18n-ph="security.ai.key.ph">
+            <small id="ai-key-status"></small>
           </div>
           <div class="form-row">
-            <label data-i18n="security.ai.strict"></label>
+            <label for="ai-enabled" data-i18n="settings.label.security.ai_review_enabled"></label>
+            <input type="checkbox" id="ai-enabled">
+          </div>
+          <div class="form-row">
+            <label for="ai-strict-mode" data-i18n="security.ai.strict"></label>
             <input type="checkbox" id="ai-strict-mode">
           </div>
           <div class="form-actions">
@@ -2103,7 +2108,7 @@ td.actions button:hover{
           <div class="table-scroll" tabindex="0" role="region" aria-label="Data table"><table>
             <thead><tr>
               <th data-i18n="th.time"></th>
-              <th data-i18n="th.who"></th>
+              <th data-i18n="nav.sites"></th>
               <th data-i18n="security.rules.rule"></th>
             </tr></thead>
             <tbody id="sec-blocks-list"></tbody>
@@ -2670,7 +2675,7 @@ en: {
   "security.ai.baseurl": "Base URL",
   "security.ai.model": "Model",
   "security.ai.apikey": "API key",
-  "security.ai.key.ph": "leave empty to keep existing",
+  "security.ai.key.ph": "Only used for this connection test",
   "security.ai.strict": "Strict mode",
   "security.ai.test": "Test connection",
   "security.ai.test.ok": "LLM connection successful.",
@@ -3116,7 +3121,7 @@ zh: {
   "security.ai.baseurl": "Base URL",
   "security.ai.model": "模型",
   "security.ai.apikey": "API Key",
-  "security.ai.key.ph": "留空表示不修改",
+  "security.ai.key.ph": "仅用于本次连接测试",
   "security.ai.strict": "严格模式",
   "security.ai.test": "测试连接",
   "security.ai.test.ok": "LLM 连接成功。",
@@ -5000,6 +5005,12 @@ function loadSecurity() {
       $("ai-base-url").value = d.ai_config.base_url || "";
       $("ai-model").value = d.ai_config.model || "";
       $("ai-strict-mode").checked = !!d.ai_config.strict_mode;
+      $("ai-enabled").checked = !!d.ai_config.enabled;
+      var locked = d.ai_config.locked || [];
+      $("ai-base-url").disabled = locked.includes("security.llm.base_url");
+      $("ai-model").disabled = locked.includes("security.llm.model");
+      $("ai-key-status").textContent = (d.ai_config.key_env || "GOLIVE_LLM_API_KEY") +
+        (d.ai_config.has_key ? " ✓" : " —");
     }
     // Recent blocks
     renderSecurityBlocks(d.recent_blocks || []);
@@ -5046,9 +5057,23 @@ function renderSecurityRules(rules) {
         (isBuiltin ? "" : '<button class="danger" data-act="del">' +
           esc(t("btn.delete")) + "</button>") +
       "</div>";
+    var toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = !!r.enabled;
+    toggle.setAttribute("aria-label", r.name);
+    toggle.addEventListener("change", function() {
+      toggle.disabled = true;
+      api("PATCH", "/api/admin/security/rules/" + encodeURIComponent(r.id), {enabled: toggle.checked})
+        .then(loadSecurity).catch(function(e) {
+          toggle.checked = !toggle.checked;
+          toggle.disabled = false;
+          toast(e.message, true);
+        });
+    });
+    row.querySelector(".rule-actions").prepend(toggle);
     if (!isBuiltin) {
       row.querySelector('[data-act="del"]').addEventListener("click", function() {
-        api("DELETE", "/api/admin/security/rules", {name: r.name})
+        api("DELETE", "/api/admin/security/rules/" + encodeURIComponent(r.id))
           .then(function() { toast(t("msg.deleted")); loadSecurity(); })
           .catch(function(e) { toast(e.message, true); });
       });
@@ -5069,7 +5094,7 @@ function renderSecurityBlocks(blocks) {
   var tb = $("sec-blocks-list");
   tb.innerHTML = blocks.length ? blocks.map(function(b) {
     return "<tr><td>" + esc((b.ts || "").replace("T", " ")) + "</td>" +
-      "<td>" + esc(b.who || "—") + "</td>" +
+      "<td>" + esc(b.site || "—") + "</td>" +
       "<td>" + esc(b.rule || b.name || "—") + "</td></tr>";
   }).join("") : '<tr><td colspan="3" class="empty">' +
     esc(t("security.blocks.none")) + "</td></tr>";
@@ -5194,13 +5219,15 @@ $("ai-save").addEventListener("click", function() {
   var body = {
     "security.llm.base_url": $("ai-base-url").value.trim(),
     "security.llm.model": $("ai-model").value.trim(),
+    "security.ai_review_enabled": $("ai-enabled").checked,
     "security.llm.strict_mode": $("ai-strict-mode").checked
   };
-  var key = $("ai-api-key").value;
-  if (key) body["security.llm.api_key"] = key;
+  if ($("ai-base-url").disabled) delete body["security.llm.base_url"];
+  if ($("ai-model").disabled) delete body["security.llm.model"];
   api("PUT", "/api/admin/settings", body).then(function() {
     toast(t("msg.saved"));
     $("ai-api-key").value = "";
+    loadSecurity();
   }).catch(function(e) {
     toast(e.message, true);
   });

@@ -150,6 +150,8 @@ def save_content(site: dict, html: str, editor: str,
     from golive.core.content_revision import ContentConflict, content_revision
     try:
         storage.publish_if_revision(html_to_store, site_id, expected_revision)
+    except ValueError:
+        return 422, {"error": "Content does not meet the publication policy"}
     except ContentConflict as conflict:
         from golive.core.audit import record
         record(editor or "(token)", "editor.conflict", site.get("slug") or site_id,

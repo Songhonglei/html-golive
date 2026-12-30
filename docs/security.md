@@ -175,6 +175,12 @@ security:
     - ~/my-golive-rules.yaml
 ```
 
+The admin rule test, publish, local rollback and editor use the same effective rule set.
+Rule updates are read at scan time. A dry run checks the proposed source without
+uploading assets, recording scans, running AI review or testing writes. The actual
+publication checks the final local artifact again. The test connection key is
+transient. Supply a runtime key via the configured environment variable.
+
 ## Scan history
 
 Every scan is recorded, including refusals, so `golive doctor` can tell a

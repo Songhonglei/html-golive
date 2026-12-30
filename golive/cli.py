@@ -46,7 +46,7 @@ def _site_url(site: dict, port: int = DEFAULT_SERVE_PORT) -> str:
 
 # ═════════════════════════════════ publish ══════════════════════════════════
 
-def _load_source_html(source: str, entry: str = "") -> str:
+def _load_source_html(source: str, entry: str = "", allow_upload=True) -> str:
     """Resolve <file|dir|zip> into a single HTML string."""
     p = Path(source).expanduser().resolve()
     if not p.exists():
@@ -55,7 +55,7 @@ def _load_source_html(source: str, entry: str = "") -> str:
 
     if p.is_dir():
         print(t("publish.dir_mode", path=p), file=sys.stderr)
-        return publish_utils.bundle_project(p, entry_html=entry or None)
+        return publish_utils.bundle_project(p, entry_html=entry or None, allow_upload=allow_upload)
 
     suffix = p.suffix.lower()
     if suffix in (".zip",) or p.name.lower().endswith(".tar.gz") or suffix == ".tgz":
@@ -82,7 +82,7 @@ def _load_source_html(source: str, entry: str = "") -> str:
             # single top-level dir? descend
             children = [c for c in tmp_dir.iterdir() if not c.name.startswith("__MACOSX")]
             root = children[0] if len(children) == 1 and children[0].is_dir() else tmp_dir
-            return publish_utils.bundle_project(root, entry_html=entry or None)
+            return publish_utils.bundle_project(root, entry_html=entry or None, allow_upload=allow_upload)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -127,7 +127,7 @@ def _record_scan(html: str, scan, site_id: str = "") -> None:
         from golive.backends.registry.scans_store import get_scans_store
         from golive.security.scanner import ruleset_hash
         details = getattr(scan, "matched_details", []) or []
-        verdict = ("block" if getattr(scan, "blocked", False)
+        verdict = ("block" if scan is None or getattr(scan, "blocked", False)
                    else ("warn" if details else "pass"))
         get_scans_store().record(
             site_id=site_id,
@@ -143,11 +143,28 @@ def _record_scan(html: str, scan, site_id: str = "") -> None:
 
 
 def cmd_publish(args) -> int:
+    if getattr(args, "dry_run", False):
+        from golive.core.preflight import preflight
+        return preflight(args)
+    if getattr(args, "json", False):
+        from golive.core.cli_output import emit_error
+        emit_error("publish", "publish", "invalid_arguments", "Use --json with --dry-run.")
+        return 2
+    try:
+        return _publish_site(args)
+    except (ValueError, OSError, RuntimeError):
+        print("Publication failed. Check site state and security rules.", file=sys.stderr)
+        return 1
+
+
+def _publish_site(args) -> int:
     from golive.backends.factory import get_registry, get_storage
     registry = get_registry()
     storage = get_storage()
 
     html = _load_source_html(args.source, args.entry)
+    if isinstance(storage, LocalStorage):
+        storage.source_type = _source_type_of(args.source)
 
     # CSS style
     if args.style:
@@ -227,13 +244,19 @@ def cmd_publish(args) -> int:
         site = registry.create(name=name, slug=args.slug, owner=args.owner)
         if enable_editor:
             html = _apply_editor_layer(html, site, registry, enable_now=True)
-        storage.publish(html, site["site_id"], backup_previous=False)
+        try:
+            storage.publish(html, site["site_id"], backup_previous=False)
+        except Exception:
+            if isinstance(storage, LocalStorage) and not storage.exists(site["site_id"]):
+                registry.delete(site["site_id"])
+            raise
         print(t("publish.published", name=site['name']))
 
     # The site_id only exists once the site does, so the scan that cleared
     # this publish is filed here rather than next to the scan itself.
     _record_scan(html, _scan, site_id=site["site_id"])
-    _record_manifest(html, site["site_id"], args)
+    if not isinstance(storage, LocalStorage):
+        _record_manifest(html, site["site_id"], args)
     _remember_watermark_choice(site["site_id"], args)
 
     print(f"   site_id: {site['site_id']}")
@@ -362,11 +385,7 @@ def _record_manifest(html: str, site_id: str, args,
         from golive.backends.registry.sqlite_manifest import get_manifests
         from golive.inject import layers_present, template_api
 
-        models = []
-        model = template_api.extract_model_code_from_html(html) or ""
-        if model:
-            models.append(model)
-
+        models = template_api.model_codes(html)
         get_manifests().put_manifest(
             site_id,
             content_sha256=hashlib.sha256(
@@ -585,6 +604,8 @@ def cmd_rollback(args) -> int:
             return 0
 
     storage.rollback(site["site_id"], target["ts"])
+    if not isinstance(storage, LocalStorage):
+        _record_manifest(storage.read(site["site_id"]), site["site_id"], args, "rollback")
     registry.touch(site["site_id"])
     print(t("rollback.done", ts=target['ts']))
     return 0
@@ -2536,6 +2557,8 @@ def main(argv=None) -> int:
     # publish
     p = sub.add_parser("publish", help=t("arg.publish.help"))
     p.add_argument("source", help=t("arg.publish.source"))
+    p.add_argument("--dry-run", action="store_true", help="Check publication without writing or calling AI")
+    p.add_argument("--json", action="store_true", help="Print structured preflight results with --dry-run")
     p.add_argument("--name", default="", help=t("arg.publish.name"))
     p.add_argument("--slug", default="", help=t("arg.publish.slug"))
     p.add_argument("--style", default="", help=t("arg.publish.style"))

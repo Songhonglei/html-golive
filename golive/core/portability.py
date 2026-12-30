@@ -889,6 +889,9 @@ def import_archive(
             continue
 
         try:
+            from golive.backends.storage.local import LocalStorage
+            if isinstance(storage, LocalStorage):
+                storage.source_type = "import"
             storage.publish(html, target_site_id, backup_previous=False)
             html_files_written += 1
         except Exception:

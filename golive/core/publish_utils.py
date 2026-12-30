@@ -51,7 +51,7 @@ def detect_framework_project(project_dir: Path):
 
 # ── directory bundling ───────────────────────────────────────────────────────
 
-def bundle_project(project_dir: Path, entry_html=None) -> str:
+def bundle_project(project_dir: Path, entry_html=None, allow_upload=True) -> str:
     """Bundle a multi-file project directory into a single HTML string.
 
     When an image uploader is configured (env GOLIVE_UPLOADER_CMD),
@@ -65,7 +65,7 @@ def bundle_project(project_dir: Path, entry_html=None) -> str:
     from golive.backends.images.command import get_uploader
     from golive.core.bundle import Bundler, find_entry_interactive
 
-    uploader = get_uploader()
+    uploader = get_uploader() if allow_upload else None
     if uploader is not None:
         print(t("publish_utils.uploader_enabled"), file=sys.stderr)
 
@@ -81,6 +81,8 @@ def bundle_project(project_dir: Path, entry_html=None) -> str:
     else:
         entry_path = bundler.find_entry_html()
         if entry_path is None:
+            if not allow_upload:
+                raise ValueError("Specify the entry HTML file with --entry")
             try:
                 entry_path = find_entry_interactive(project_dir)
             except Exception as e:  # noqa: BLE001

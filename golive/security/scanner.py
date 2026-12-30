@@ -5,7 +5,7 @@ M1 edition: rules come from the built-in ``rules.yaml`` (plus optional user
 extension files). No network, no LLM — pure deterministic matching.
 
 Verdict model:
-  strong hit  -> BLOCK  (publish refused unless --skip-scan)
+  strong hit  -> BLOCK  (publish refused)
   weak hit    -> WARN   (published with a warning; M3 adds optional AI review)
 
 Public API:
@@ -20,79 +20,15 @@ from __future__ import annotations
 import re
 import threading
 import sys
-from pathlib import Path
 
 from golive.i18n import t as _t
 
-try:
-    import yaml
-except ImportError:  # pragma: no cover
-    yaml = None
-
-_RULES_FILE = Path(__file__).parent / "rules.yaml"
-_rules_cache = None
-
-
-# ── rule loading ─────────────────────────────────────────────────────────────
-
-def load_rules(extra_files=None) -> dict:
-    """Load built-in rules.yaml, optionally merged with user files.
-
-    v0.8.0: When the rules_store is available (database exists), rules
-    are merged from both sources: built-in yaml (read-only) + database
-    (user-managed). The database source takes precedence for
-    enable/disable state.
-    """
-    global _rules_cache
-    if _rules_cache is not None and not extra_files:
-        return _rules_cache
-
-    if yaml is None:
-        raise RuntimeError("pyyaml is required for the security scanner "
-                           "(pip install pyyaml)")
-
-    # v0.8.0: try the rules store first (dual-source merge)
-    try:
-        from golive.backends.registry.rules_store import get_merged_rules_for_scanner
-        merged = get_merged_rules_for_scanner()
-        if merged["keyword_rules"] or merged["regex_rules"]:
-            if not extra_files:
-                _rules_cache = merged
-            return merged
-    except Exception:  # noqa: BLE001 — fall back to yaml-only
-        pass
-
-    # Fallback: yaml-only (pre-v0.8.0 behavior)
-    data = yaml.safe_load(_RULES_FILE.read_text(encoding="utf-8")) or {}
-    keyword_rules = list(data.get("keyword_rules") or [])
-    regex_rules = list(data.get("regex_rules") or [])
-
-    for f in extra_files or []:
-        p = Path(f).expanduser()
-        if not p.exists():
-            print(_t("scanner.ext_not_found", path=p), file=sys.stderr)
-            continue
-        extra = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-        keyword_rules.extend(extra.get("keyword_rules") or [])
-        regex_rules.extend(extra.get("regex_rules") or [])
-
-    compiled_regex = []
-    for r in regex_rules:
-        try:
-            compiled_regex.append({
-                "type": r.get("type", "unknown"),
-                "name": r.get("name", "unnamed"),
-                "name_key": r.get("name_key", ""),
-                "strength": r.get("strength", "weak"),
-                "pattern": re.compile(r["pattern"], re.IGNORECASE),
-            })
-        except (KeyError, re.error) as e:
-            print(_t("scanner.regex_failed", name=r.get('name'), error=e), file=sys.stderr)
-
-    rules = {"keyword_rules": keyword_rules, "regex_rules": compiled_regex}
-    if not extra_files:
-        _rules_cache = rules
-    return rules
+def load_rules(extra_files=None):
+    """Read live database overrides on every scan. YAML parsing is cached by content."""
+    from golive.backends.registry.rules_store import get_merged_rules_for_scanner
+    from golive.config import get_config
+    files = get_config().security.extra_rules if extra_files is None else extra_files
+    return get_merged_rules_for_scanner(files)
 
 
 # ── encoded-block stripping（避免 base64 流误报）────────────────────────────
@@ -780,7 +716,7 @@ def scan_html(html: str, rules: dict = None) -> ScanResult:
                         if not _is_placeholder_at(content, i, kw)]
             if not hits:
                 continue
-            key = (rule.get("type"), kw.lower())
+            key = (rule.get("type"), kw.lower(), strength)
             if key in seen:
                 continue
             seen.add(key)
@@ -810,7 +746,7 @@ def scan_html(html: str, rules: dict = None) -> ScanResult:
             break
         if not m:
             continue
-        key = ("re", rule["name"])
+        key = ("re", rule["name"], rule["strength"])
         if key in seen:
             continue
         seen.add(key)
@@ -872,7 +808,12 @@ def run_scan(html: str, skip_scan: bool = False,
         print(f"\n🚫 {msg}", file=sys.stderr)
         return False, None
 
-    result = scan_html(html, load_rules(extra_rule_files))
+    try:
+        result = scan_html(html, load_rules(extra_rule_files))
+    except (ValueError, OSError, RuntimeError):
+        print("Security rules unavailable. Check security.extra_rules and the registry.",
+              file=sys.stderr)
+        return False, None
 
     if result.blocked:
         print(_t("scanner.block_title"), file=sys.stderr)

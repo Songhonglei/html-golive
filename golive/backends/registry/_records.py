@@ -22,7 +22,7 @@ MANIFEST_SCHEMA_VERSION = 1
 
 #: Where a published page came from. Recorded so the doctor can tell a page
 #: golive assembled from a directory apart from one a person hand-edited.
-SOURCE_TYPES = ("file", "dir", "zip", "clone", "import", "editor", "demo",
+SOURCE_TYPES = ("file", "dir", "zip", "clone", "import", "editor", "demo", "rollback",
                 "unknown")
 
 #: Visibility is stored from 0.9.0 but not enforced until access control

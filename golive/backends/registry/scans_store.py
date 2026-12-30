@@ -106,6 +106,16 @@ class ScansStore:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def recent_blocks(self, limit=10):
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT created_at, site_id, findings FROM security_scans "
+                "WHERE verdict='block' ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [{"ts": row["created_at"], "site": row["site_id"],
+                 "rule": ", ".join(hit.get("name", "") for hit in
+                                   R.load_json(row["findings"], []) if hit.get("strength") == "strong")}
+                for row in rows]
+
     def _keep(self) -> int:
         if self._keep_override is not None:
             return int(self._keep_override)

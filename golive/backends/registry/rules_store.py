@@ -29,6 +29,8 @@ Table:
 from __future__ import annotations
 
 import datetime
+import re
+from functools import lru_cache
 import json
 import sqlite3
 from pathlib import Path
@@ -85,11 +87,30 @@ def _now() -> str:
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _load_builtin_rules() -> list:
+@lru_cache(maxsize=16)
+def _read_yaml(text):
+    try:
+        data = yaml.safe_load(text) or {}
+        if not isinstance(data, dict) or not any(k in data for k in ("keyword_rules", "regex_rules")):
+            raise ValueError("Expected keyword_rules or regex_rules")
+        for section in ("keyword_rules", "regex_rules"):
+            for rule in data.get(section) or []:
+                if not isinstance(rule, dict) or rule.get("strength", "weak") not in ("weak", "strong"):
+                    raise ValueError("Invalid rule or strength")
+                if section == "regex_rules":
+                    re.compile(rule["pattern"])
+                elif not isinstance(rule.get("keywords"), list) or not rule["keywords"]:
+                    raise ValueError("Missing keyword list")
+        return data
+    except (yaml.YAMLError, re.error, KeyError, TypeError) as exc:
+        raise ValueError("Invalid security rules file") from exc
+
+
+def _load_builtin_rules(path=_RULES_FILE) -> list:
     """Load the built-in rules.yaml and return as normalized dicts."""
     if yaml is None:
         raise RuntimeError("pyyaml is required (pip install pyyaml)")
-    data = yaml.safe_load(_RULES_FILE.read_text(encoding="utf-8")) or {}
+    data = _read_yaml(Path(path).expanduser().read_text(encoding="utf-8"))
     rules = []
     # ``type`` in rules.yaml is the sensitivity *category*; in this table
     # ``type`` is the rule *shape*. Keep both — the category is what decides
@@ -121,6 +142,13 @@ def _load_builtin_rules() -> list:
             "builtin": True,
         })
     return rules
+
+
+def _check_pattern(pattern):
+    try:
+        re.compile(pattern)
+    except (TypeError, re.error) as exc:
+        raise ValueError("Invalid regular expression") from exc
 
 
 class RulesStore:
@@ -229,6 +257,8 @@ class RulesStore:
             ensure_ascii=False,
         ) if rule_type == "keyword" else None
         pattern = str(rule.get("pattern") or "") if rule_type == "regex" else None
+        if rule_type == "regex" and pattern:
+            _check_pattern(pattern)
         if rule_type == "regex" and not pattern:
             raise ValueError("pattern is required for regex rules")
         if rule_type == "keyword" and (not keywords or keywords == "[]"):
@@ -253,6 +283,8 @@ class RulesStore:
         allowed = {"enabled"} if is_builtin else {
             "enabled", "name", "strength", "pattern", "keywords", "type"
         }
+        if "pattern" in patch:
+            _check_pattern(patch["pattern"])
         unknown = set(patch) - allowed
         if unknown:
             raise ValueError(
@@ -343,7 +375,7 @@ class RulesStore:
                         })
             elif r["type"] == "regex":
                 try:
-                    pattern = _re.compile(r["pattern"], _re.IGNORECASE)
+                    pattern = re.compile(r["pattern"], re.IGNORECASE)
                     m = pattern.search(text)
                     if m:
                         hits.append({
@@ -353,7 +385,7 @@ class RulesStore:
                             "keyword": m.group(0)[:24],
                             "strength": r["strength"],
                         })
-                except _re.error:
+                except re.error:
                     pass
         has_strong = any(h["strength"] == "strong" for h in hits)
         return {
@@ -382,14 +414,32 @@ def get_rules_store() -> RulesStore:
 
 
 def get_merged_rules_for_scanner(extra_files=None) -> dict:
-    """Return rules in the format the scanner expects, merged from both sources.
-
-    This replaces the scanner's internal load_rules() when the rules store
-    is active.
-    """
-    import re as _re
-    store = get_rules_store()
-    enabled = store.list_enabled()
+    """Return the same effective set for both tests and publication."""
+    from golive.core.paths import peek_home
+    db = peek_home() / "registry.db"
+    disabled = set()
+    enabled = []
+    if db.is_file():
+        from contextlib import closing
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='security_rules'").fetchone():
+                for row in conn.execute("SELECT * FROM security_rules"):
+                    item = dict(row)
+                    if item["builtin"]:
+                        if not item["enabled"]:
+                            disabled.add(item["id"])
+                    elif item["enabled"]:
+                        item["keywords"] = json.loads(item["keywords"] or "[]")
+                        enabled.append(item)
+    for item in _load_builtin_rules():
+        if item["id"] not in disabled:
+            item["keywords"] = json.loads(item["keywords"] or "[]")
+            enabled.append(item)
+    for path in extra_files or []:
+        for item in _load_builtin_rules(path):
+            item["keywords"] = json.loads(item["keywords"] or "[]")
+            enabled.append(item)
     keyword_rules = []
     regex_rules = []
     # The scanner's "type" is this table's "category". Before v0.8.2 this was
@@ -413,8 +463,8 @@ def get_merged_rules_for_scanner(extra_files=None) -> dict:
                     "name": r["name"],
                     "name_key": r.get("name_key") or "",
                     "strength": r["strength"],
-                    "pattern": _re.compile(r["pattern"], _re.IGNORECASE),
+                    "pattern": re.compile(r["pattern"], re.IGNORECASE),
                 })
-            except _re.error:
-                pass
+            except re.error as exc:
+                raise ValueError("Invalid managed regex") from exc
     return {"keyword_rules": keyword_rules, "regex_rules": regex_rules}

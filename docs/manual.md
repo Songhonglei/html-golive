@@ -703,7 +703,9 @@ distinguishes built-in rules (locked, but can be disabled) from user
 rules (full CRUD). The **Rule test run** lets you paste a text sample
 and see which rules it triggers, with strength (block / warn), before
 publishing. The AI review section configures the LLM endpoint, model,
-API key, and strict mode, with a connection test button. Recent block
+and strict mode. The API key field is for testing the connection only.
+Set the runtime key through `GOLIVE_LLM_API_KEY` or the environment variable named by
+`security.llm.api_key_env`. The portal shows whether a key is configured. Recent block
 records are shown in a table.
 
 **Global Settings** (`/admin → 全局参数`). Shows all configuration

@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS site_manifests (
     published_at   TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS site_model_bindings (
+    site_id TEXT NOT NULL,
+    model_code TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    PRIMARY KEY(site_id, model_code)
+);
+CREATE INDEX IF NOT EXISTS bindings_model ON site_model_bindings(model_code);
 CREATE TABLE IF NOT EXISTS site_policies (
     site_id           TEXT PRIMARY KEY,
     visibility        TEXT NOT NULL DEFAULT 'public',
@@ -72,6 +79,10 @@ class SqliteManifests:
                  row["source_type"], R.dump_json(row["injections"]),
                  R.dump_json(row["data_models"]), row["published_with"],
                  row["published_at"]))
+            c.execute("DELETE FROM site_model_bindings WHERE site_id=?", (site_id,))
+            c.executemany(
+                "INSERT INTO site_model_bindings(site_id,model_code,revision) VALUES (?,?,?)",
+                [(site_id, code, row["content_sha256"]) for code in dict.fromkeys(row["data_models"])])
         return row
 
     def get_manifest(self, site_id: str) -> Optional[dict]:
@@ -89,6 +100,7 @@ class SqliteManifests:
 
     def delete_manifest(self, site_id: str) -> bool:
         with self._conn() as c:
+            c.execute("DELETE FROM site_model_bindings WHERE site_id=?", (site_id,))
             cur = c.execute("DELETE FROM site_manifests WHERE site_id = ?",
                             (site_id,))
             return cur.rowcount > 0

@@ -79,7 +79,7 @@ class LocalStorage:
             site_access.check_write(site_id, html, site_access.policies())
             return self._commit(html, site_id, backup_previous, source_type)
 
-    def _commit(self, html, site_id, backup_previous, source_type):
+    def _commit(self, html, site_id, backup_previous, source_type, *, record=None):
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -101,7 +101,8 @@ class LocalStorage:
             self._replace(html, site_id, backup_previous)
             try:
                 store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
-                                   layers_present(html), models, __version__)
+                                   layers_present(html), models, __version__,
+                                   **({"record": record} if record is not None else {}))
             except Exception:
                 if previous is None:
                     p.unlink(missing_ok=True)

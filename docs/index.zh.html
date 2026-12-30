@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>html-golive — 自部署的一键 HTML 发布工具</title>
+<title>OpenGoLive · 在自己的服务器上发布 HTML</title>
 <meta name="description" content="OpenGoLive 0.10.0 在自己的服务器上发布 HTML。指定成员访问，用独立数据预览，验收后原样发布。">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="zh-CN" href="index.zh.html">
@@ -33,7 +33,7 @@ a:hover{text-decoration:underline}
 .skip-link{position:fixed;top:12px;left:16px;z-index:100;padding:8px 16px;border-radius:6px;background:var(--accent);color:var(--ink);transform:translateY(-160%)}
 .skip-link:focus{transform:translateY(0)}
 
-/* A small live signal, the shared rocket, then the wordmark. */
+
 nav{position:sticky;top:0;z-index:50;background:var(--nav);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;gap:28px;min-height:72px}
 .brand{display:flex;align-items:center;gap:10px;flex-shrink:0;white-space:nowrap;color:var(--text);font:600 19px/1 var(--display);letter-spacing:-.04em}
@@ -65,13 +65,7 @@ h1 .highlight{color:var(--accent)}
 .badges-label{font:11px/1.5 var(--mono);color:var(--dim);margin-right:auto;letter-spacing:.04em}
 .badges a,.badges .runtime{display:inline-block;font:12px/1.5 var(--mono);color:var(--muted);border:1px solid var(--line);padding:4px 9px;border-radius:6px}.badges a:hover{border-color:var(--accent);color:var(--accent)}
 
-/* The copy control stays inside its terminal, at every width. */
-.term{background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px var(--shadow)}
-.term-bar{display:flex;align-items:center;gap:7px;min-height:48px;padding:12px 16px;background:var(--ink-2);border-bottom:1px solid var(--line)}
-.term-bar i{width:8px;height:8px;border-radius:50%;display:block}
-.term-bar i:nth-child(1){background:var(--red)}.term-bar i:nth-child(2){background:var(--yellow)}.term-bar i:nth-child(3){background:var(--green)}
-.term-bar span{margin-left:10px;color:var(--dim);font:11px/1.5 var(--mono)}
-.term pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:24px 20px;font:12px/2 var(--mono);overflow-x:auto}
+
 .p{color:var(--accent)}.c{color:var(--text)}.o{color:var(--muted)}.u{color:var(--accent-2)}.k{color:var(--warn)}
 .term-wrap{position:relative;min-width:0}
 .copy{position:absolute;top:9px;right:10px;min-height:30px;background:var(--ink-2);border:1px solid var(--line);color:var(--muted);padding:4px 10px;border-radius:5px;font:11px/1.5 var(--sans);cursor:pointer;transition:color .15s,border-color .15s}
@@ -102,15 +96,6 @@ code{font-family:var(--mono);font-size:.88em}
 .step p{color:var(--muted);font-size:14px;margin-bottom:14px}
 .snip{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code);border:1px solid var(--line);border-radius:7px;padding:14px 90px 14px 16px;font:12px/1.9 var(--mono);overflow-x:auto}
 .snip .o{display:inline-block;margin-top:6px}
-.arch{display:grid;gap:0;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.layer{min-width:0;background:var(--ink-2);padding:24px 20px;border-right:1px solid var(--line)}
-.layer:last-child{border:0}
-.layer h3{font:500 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:18px}
-.layer ul{list-style:none;display:grid;gap:10px}
-.layer li{font-size:12px;color:var(--muted);line-height:1.8}
-.layer li b{color:var(--text);font-weight:500;font-family:var(--mono);font-size:11px;display:block}
-#agents .term-wrap{max-width:880px}
-#agents .snip{padding-right:16px}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
 th{color:var(--dim);font:500 11px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.08em}
@@ -129,10 +114,7 @@ footer a{color:var(--muted)}
   .hero-layout{grid-template-columns:minmax(0,1fr);gap:40px;max-width:740px;margin:0 auto}
   .tagline{max-width:620px}h1{font-size:52px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #why .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .arch{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .layer{border-bottom:1px solid var(--line)}
-  .layer:nth-child(2){border-right:0}.layer:nth-child(3){border-bottom:0}
+
   nav .links{gap:18px}
 }
 @media(max-width:760px){
@@ -152,11 +134,8 @@ footer a{color:var(--muted)}
   .eyebrow{font-size:10px;letter-spacing:.08em;margin-bottom:18px}
   h1{font-size:35px;letter-spacing:-.045em}.tagline{font-size:14px;margin-top:20px}
   .hero-detail{font-size:11px}.cta{gap:10px;margin-top:24px}.btn{padding:11px 14px;font-size:12px}
-  .term pre{font-size:11px;padding:20px 16px}.term-bar{padding-left:14px}
   .demo-caption{font-size:10px}.badges a,.badges .runtime{font-size:11px;padding:4px 7px}
   .grid{grid-template-columns:1fr}.card .ic{margin-bottom:14px}
-  .arch{grid-template-columns:1fr}.layer{border-right:0!important;border-bottom:1px solid var(--line)!important}
-  .layer:last-child{border-bottom:0!important}
   .step{padding-left:40px}.snip{font-size:11px}
   th,td{padding:12px 6px;font-size:12px}td:first-child{white-space:normal;width:38%}td code{overflow-wrap:anywhere}
   footer .wrap{gap:16px}.foot-links{gap:16px}
@@ -164,12 +143,79 @@ footer a{color:var(--muted)}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}.brand .dot{animation:none}*,*::before,*::after{transition:none!important}
 }
-.review-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,2fr);align-items:center;gap:clamp(24px,4vw,56px)}
-.review-steps h3{font:600 18px/1.4 var(--display);margin-bottom:6px}
-.review-steps p{color:var(--muted);font-size:14px;margin-bottom:22px}
-.review-guide,.workspace-more summary{font-size:14px;color:var(--accent);font-weight:600}
-.workspace-more summary{cursor:pointer;padding:24px 0 12px}
-@media(max-width:800px){.review-layout{grid-template-columns:minmax(0,1fr)}.review-steps p{margin-bottom:14px}}
+/* The demo is the same self-contained SVG used by both READMEs. */
+.hero-demo{min-width:0}
+.demo-image{display:block;width:100%;height:auto;border-radius:13px;box-shadow:0 18px 48px var(--shadow)}
+.demo-caption{align-items:center;letter-spacing:0}
+.demo-caption a,.demo-toggle{color:var(--accent)}
+.demo-toggle{font:inherit;background:none;border:0;cursor:pointer;padding:5px 0}
+.demo-toggle:hover{text-decoration:underline}
+#architecture .note{margin-top:20px;font-size:14px;color:var(--muted);line-height:1.85}
+.eyebrow{text-transform:none}
+h1:lang(zh){letter-spacing:-.035em;line-height:1.24}
+#admin .wrap{position:relative}
+.tour{display:grid;grid-template-columns:minmax(214px,.84fr) minmax(0,2.5fr);gap:36px;align-items:center}
+.choices{display:grid;gap:8px}
+.choices button{text-align:left;display:block;background:none;color:var(--muted);font:inherit;font-size:14px;line-height:1.65;cursor:pointer;border:0;border-left:2px solid var(--line);padding:17px 18px;transition:background .18s}
+.choices button:hover{background:var(--ink)}
+.choices strong{display:block;font:600 17px/1.5 var(--display);margin-bottom:5px;color:var(--text)}
+.choices button[aria-pressed=true]{background:var(--glow);border-left-color:var(--accent)}
+.choices button[aria-pressed=true] strong{color:var(--accent)}
+.shot{display:block;position:relative}
+.shot img{box-shadow:0 16px 50px var(--shadow)}
+.shot-label{display:block;text-align:right;margin-top:10px;font:12px/1.5 var(--sans);color:var(--muted)}
+#shot-caption{display:none}
+.section-links{display:flex;gap:16px 28px;flex-wrap:wrap;font-size:14px;margin-top:26px}
+.section-links a{color:var(--accent)}
+#quickstart .wrap,#agents .wrap{display:grid;grid-template-columns:minmax(260px,.93fr) minmax(0,1.45fr);gap:48px}
+#quickstart .sub,#agents .sub{margin-bottom:18px}
+#quickstart .steps{gap:26px}
+.step p{margin:0 0 10px}
+.snip{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;padding:15px 84px 15px 16px}
+.copy{top:10px}
+#agents{background:var(--code)}
+#agents .snip{padding:18px;background:var(--ink-2);line-height:2}
+#agents h3{font-size:16px;margin-bottom:12px}
+#agents .note,#quickstart .note{font-size:13px;color:var(--muted);line-height:1.85;margin-top:12px}
+#commands{padding:0}
+#commands summary{padding:26px 0;cursor:pointer;color:var(--accent);font-size:16px;font-weight:600}
+#commands table{margin:0 0 32px}
+#architecture td:first-child{color:var(--text);font-weight:600;width:22%}
+#architecture td:nth-child(2){width:38%}
+#architecture td{font-size:14px;line-height:1.7;vertical-align:top}
+#architecture table{table-layout:fixed}
+#architecture code{overflow-wrap:anywhere}
+#features .card{padding:22px}
+#features .card p{font-size:14px}
+#features .card .ic{margin-bottom:12px;place-items:start;height:28px}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+  .hero-demo{width:100%;max-width:580px}
+  .hero-layout{max-width:680px;justify-items:start}
+  #quickstart .wrap,#agents .wrap{grid-template-columns:1fr;gap:20px}
+  .tour{grid-template-columns:minmax(0,1fr);gap:16px}
+  .choices{display:flex;gap:0}
+  .choices button{border-left:0;border-bottom:2px solid var(--line);text-align:center;flex:1;padding:10px 4px}
+  .choices button[aria-pressed=true]{border-bottom-color:var(--accent)}
+  .choices strong{margin:0;font-size:14px}
+  .choices span{display:none}
+  #shot-caption{display:block;line-height:1.7;color:var(--muted);font-size:14px}
+}
+@media(max-width:600px){
+  #architecture thead{display:none}
+  #architecture table,#architecture tbody,#architecture tr,#architecture td{display:block}
+  #architecture td:first-child,#architecture td:nth-child(2){width:100%;white-space:normal}
+  #architecture td{border:0;padding:3px 0}
+  #architecture tr{border-top:1px solid var(--line);padding:14px 0}
+  #architecture td:first-child{color:var(--accent);font-size:15px}
+  .snip{font-size:12px;padding-right:64px}
+  .step{padding-left:34px}.step::before{width:24px}
+  .choices strong{font-size:13px}
+  .demo-caption{font:11px/1.5 var(--sans)}
+  .section-links{gap:12px 20px}
+  .copy{font-size:11px;padding:4px 7px}
+}
+@media(max-width:380px){h1{font-size:31px}.cta .btn{padding:10px}.brand .dot{display:none}}
 </style>
 </head>
 <body>
@@ -178,10 +224,10 @@ footer a{color:var(--muted)}
 <nav aria-label="主导航"><div class="wrap">
   <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span><img class="brand-mark" src="assets/rocket.svg" width="29" height="29" alt="">html-golive</a>
   <div class="links">
-    <a href="#features">功能</a>
+    <a href="#admin">团队权限</a>
     <a href="#quickstart">快速开始</a>
-    <a href="#architecture" class="hide-sm">架构</a>
-    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/manual.md" class="hide-sm">文档</a>
+    <a href="#agents" class="hide-sm">Agent</a>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/manual.md" class="hide-sm">使用手册</a>
     <a href="https://github.com/Songhonglei/html-golive">GitHub</a>
     <a href="index.html" class="lang-link" hreflang="en">EN</a>
   </div>
@@ -189,163 +235,131 @@ footer a{color:var(--muted)}
 
 <main>
 <header id="top"><div class="wrap">
-  <div class="hero-layout">
+  <div class="hero-layout" id="why">
     <div class="hero-copy">
-      <p class="eyebrow">自主部署 / 0.10.0</p>
-      <h1>一份 HTML，<br><span class="highlight">一个团队站点。</span></h1>
-      <p class="tagline">公开分享一份报告，或只让指定成员访问内部工具。改版时先用独立数据验收，再把确认过的页面发布到原地址。</p>
+      <p class="eyebrow">OpenGoLive &nbsp; / &nbsp; v0.10.0</p>
+      <h1>把 HTML 发布到<br><span class="highlight">自己的服务器。</span></h1>
+      <p class="tagline">季度报告更新了，同事还可以用原来的链接查看。内部台账只开放给指定成员，改版时可以先用测试数据试填。</p>
       <div class="cta">
-        <a class="btn primary" href="#quickstart">开始使用 <span aria-hidden="true">↗</span></a>
-        <a class="btn ghost" href="https://github.com/Songhonglei/html-golive">在 GitHub 上查看</a>
+        <a class="btn primary" href="#quickstart">在本机试用 <span aria-hidden="true">↓</span></a>
+        <a class="btn ghost" href="#admin">查看团队用法</a>
       </div>
-      <p class="hero-detail">SQLite · PostgreSQL · MySQL · Supabase</p>
+      <p class="hero-detail">支持单个 HTML、项目目录和 ZIP 包。默认使用 SQLite。</p>
     </div>
     <div class="hero-demo">
-      <div class="term-wrap">
-    <div class="term">
-      <div class="term-bar"><i></i><i></i><i></i><span>~/reports</span></div>
-      <pre><span class="p">$</span> <span class="c">python3 -m pip install html-golive==0.10.0</span>
-<span class="p">$</span> <span class="c">golive publish report.html --slug q3</span>
-<span class="p">$</span> <span class="c">golive serve --host 127.0.0.1</span>
-
-<span class="k">   报告地址</span>   <span class="u">http://localhost:8787/q3</span>
-<span class="k">   管理后台</span>   <span class="u">http://localhost:8787/admin</span></pre>
-    </div>
-    <button class="copy" type="button" aria-label="复制命令：python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="python3 -m pip install html-golive==0.10.0">复制</button>
-  </div>
-      <p class="demo-caption"><span>HTML → 可访问链接</span><span>你的服务器 · 你的数据</span></p>
+      <img id="terminal" class="demo-image" width="530" height="412" src="assets/demo.svg?v=0.10.0" alt="终端演示：安装 html-golive 0.10.0、发布报告并读取本机页面" fetchpriority="high">
+      <p class="demo-caption"><button class="demo-toggle" type="button" aria-controls="terminal" data-play="播放动画" data-show="显示完整输出" hidden>显示完整输出</button><a href="#quickstart">复制演示命令 ↓</a></p>
     </div>
   </div>
   <div class="badges">
-    <span class="badges-label">轻量工具，完整底座。</span>
-    <a href="https://github.com/Songhonglei/html-golive/actions/workflows/ci.yml">CI ↗</a>
-    <a href="https://pypi.org/project/html-golive/0.10.0/">PyPI 0.10.0</a>
+    <span class="badges-label">自托管 · MIT 许可证</span>
     <span class="runtime">Python 3.9+</span>
-    <a href="https://github.com/Songhonglei/html-golive/blob/main/LICENSE">MIT</a>
+    <a href="https://pypi.org/project/html-golive/0.10.0/">PyPI 0.10.0</a>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">更新说明 ↗</a>
   </div>
 </div></header>
 
-<section id="why"><div class="wrap">
-  <p class="section-label">01 / 自己的基础设施</p>
-  <h2>为什么会有这个工具</h2>
-  <p class="sub">从一个 HTML 文件和 SQLite 开始。团队加入后，分别设置谁能查看页面、提交数据和批准发布。</p>
-  <div class="grid">
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h3>数据留在你这儿</h3>
-      <p>完整跑在你自己的机器或服务器上。不用注册账号，没有埋点，默认零外呼——断网环境照样能用。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4C11 1 3 9 7 17c8 4 16-4 13-13ZM4 20 16 8M8 16h6M12 12h6"/></svg></span><h3>零配置起步</h3>
-      <p>安装后即可使用本地文件系统与 SQLite，无须先开数据库服务或对象存储。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 14l4-4 4 3 5-7M16 6h5v5"/></svg></span><h3>跟着你一起长大</h3>
-      <p>SQLite、PostgreSQL、MySQL、Supabase 通过配置切换；HTML 另存本地、Supabase Storage 或 S3 兼容存储。</p></div>
+<section id="admin"><div class="wrap">
+  <p class="section-label">01 / 团队发布</p>
+  <h2>台账改版，先让同事试填</h2>
+  <p class="sub">验收期间，原台账照常使用。站点所有者或超管点「发布此版本」，上线的就是验收过的页面。原地址、访问权限和正式记录都会保留。</p>
+  <div class="tour">
+    <div class="choices" role="group" aria-label="后台截图">
+        <button type="button" aria-pressed="true" aria-controls="shot" data-src="assets/admin-workspace/team-zh.png"><strong>权限与预览</strong><span>财务组可以修改台账，其他成员只读。改版时，把预览链接发给验收组，试填的记录只进测试库。</span></button>
+        <button type="button" aria-pressed="false" aria-controls="shot" data-src="assets/admin-workspace/light.png"><strong>站点列表</strong><span>按名称或地址找到站点，打开详情就能查看负责人、当前版本和历史快照。</span></button>
+        <button type="button" aria-pressed="false" aria-controls="shot" data-src="assets/admin-workspace/dark.png"><strong>深色主题</strong><span>管理后台可切换浅色、深色，或跟随系统设置。中英文界面都能直接切换。</span></button>
+    </div>
+    <p id="shot-caption" aria-live="polite">财务组可以修改台账，其他成员只读。改版时，把预览链接发给验收组，试填的记录只进测试库。</p>
+    <a class="shot" href="assets/admin-workspace/team-zh.png" target="_blank" rel="noopener">
+      <img class="workspace-preview" id="shot" src="assets/admin-workspace/team-zh.png" alt="权限与预览" width="1440" height="1000" loading="lazy">
+      <span class="shot-label">查看原图 ↗</span>
+    </a>
+  </div>
+  <div class="section-links"><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/private-sites.zh-CN.md">配置私有站点 ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/preview-promotion.zh-CN.md">设置预览环境 ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/team-publishing-results.zh-CN.md">34 项验收记录 ↗</a></div>
+</div></section>
+
+<section id="quickstart"><div class="wrap">
+  <div>
+    <p class="section-label">02 / 快速开始</p>
+    <h2>在本机打开第一份报告</h2>
+    <p class="sub">准备好 <code>report.html</code>。激活 Python 3.9 或更高版本的虚拟环境，进入文件所在目录，依次运行这三条命令。</p>
+    <p class="note">这个示例只允许本机访问。用完后，运行 <code>golive serve stop</code> 停止后台服务。</p>
+    <div class="section-links"><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md">在 Mac 上验证安装 ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/upgrading.md">升级已有服务 ↗</a></div>
+  </div>
+  <div class="steps">
+    <div class="step"><h3>安装命令行工具</h3>
+      <p>运行 <code>golive --version</code> 应看到 0.10.0。</p>
+      <div class="term-wrap"><div class="snip">python3 -m pip install html-golive==0.10.0</div>
+        <button class="copy" type="button" aria-label="复制 python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="python3 -m pip install html-golive==0.10.0">复制</button></div>
+    </div>
+    <div class="step"><h3>发布报告</h3>
+      <p>用 <code>q3</code> 作为访问路径。以后更新同一份报告，用 <code>--update q3</code>。</p>
+      <div class="term-wrap"><div class="snip">golive publish report.html --slug q3</div>
+        <button class="copy" type="button" aria-label="复制 golive publish report.html --slug q3" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="golive publish report.html --slug q3">复制</button></div>
+    </div>
+    <div class="step"><h3>启动本机服务</h3>
+      <p>启动后打开 <a href="http://localhost:8787/q3">报告页面</a> 或 <a href="http://localhost:8787/admin">管理后台</a>。</p>
+      <div class="term-wrap"><div class="snip">golive serve start --host 127.0.0.1</div>
+        <button class="copy" type="button" aria-label="复制 golive serve start --host 127.0.0.1" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="golive serve start --host 127.0.0.1">复制</button></div>
+    </div>
   </div>
 </div></section>
 
 <section id="features"><div class="wrap">
-  <p class="section-label">02 / 发布工具箱</p>
-  <h2>你会得到什么</h2>
-  <p class="sub">从发布到协作：安全扫描、分级权限、四种数据库和管理工作台，都在同一套工具里。</p>
+  <p class="section-label">03 / 站点管理</p>
+  <h2>多人使用时，怎么维护站点？</h2>
   <div class="grid">
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2"/><path d="m12 15-3-3a22 22 0 0 1 2-4A13 13 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2Z"/><path d="M9 12H4s.5-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.5 4-2c1.1-1.6 0-5 0-5"/><circle cx="16" cy="8" r="1.5"/></svg></span><h3>发布与回滚</h3>
-      <p>用 <code>golive rollback</code> 恢复保留的页面快照，保留当前权限与业务记录。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></svg></span><h3>安全扫描与发布拦截</h3>
-      <p>发布前识别 API key、私钥、连接串和个人敏感信息；强凭证命中直接拦截。在线保存与导入也执行扫描，支持扩展规则和可选 LLM 复核。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><path d="m12 13 8 8M16 17l3-3M18 19l3-3"/></svg></span><h3>身份认证与站点权限</h3>
-      <p>私有站点通过 OIDC 登录。按成员或组设置查看、提交、编辑和管理数据的权限，单独授予站点维护权限。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg></span><h3>给静态页面的数据库</h3>
-      <p><code>window.TemplateAPI</code> 提供统一 CRUD。SQLite / PG / MySQL 经服务端代理，Supabase 公开密钥通过 RLS 限定权限。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-4L4 15zM4 15l5 4"/></svg></span><h3>在浏览器里改</h3>
-      <p>owner 和 maintainer 能在线上页面直接编辑——改个错别字不用回去动源文件。保存同样会扫描并存快照。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M6 6.5h.01"/></svg></span><h3>管理后台</h3>
-      <p><code>/admin</code> 支持亮暗主题、中英双语、全局参数修改、站点权限、数据管理和准确的数据库连接诊断。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 0-9 9h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h6a3 3 0 0 0 3-3"/><path d="M7 9h.01M11 6h.01M16 7h.01M6 14h.01"/></svg></span><h3>19 套内置样式</h3>
-      <p><code>--style</code> 把一份没有样式的文档变得能见人。字体走公共 CDN 或你自己的镜像。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 15v4a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-4M7 7h4M7 11h2"/></svg></span><h3>克隆任意页面</h3>
-      <p><code>golive clone &lt;url&gt;</code> 抓取一个公开页面，内联它的资源，再作为你自己的站点重新发布。</p></div>
-    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h18c0 6-4 9-10 9-5 0-8-3-8-9ZM6 12V8h4v4M10 8V4h4v8M14 12V8h4v4"/></svg></span><h3>开箱即用的 Docker</h3>
-      <p>提供 Dockerfile 和 compose 文件（含可选 MinIO profile），一条命令从零到服务跑起来。</p></div>
-  </div>
-</div></section>
-
-<section id="admin"><div class="wrap">
-  <p class="section-label">03 / 管理工作台</p>
-  <h2>先验收，再发布</h2>
-  <p class="sub">选定验收组，打开独立预览。确认后点「发布此版本」，正式站点保留原地址、权限和已有记录。</p>
-  <div class="review-layout">
-    <div class="review-steps">
-      <h3>个人模式</h3>
-      <p>在本机发布报告，默认使用 SQLite。</p>
-      <h3>团队模式</h3>
-      <p>私有页面使用本地 HTML、OIDC 验签和独立 HTTPS 主机。支持 SQLite、PostgreSQL 和 MySQL。</p>
-      <h3>专业模式</h3>
-      <p>增加预览主机，验收静态页或 SQLite 动态页。测试记录独立保存。</p>
-      <a class="review-guide" href="https://github.com/Songhonglei/html-golive/blob/main/docs/preview-promotion.zh-CN.md">查看配置与发布步骤 ↗</a>
-    </div>
-    <a href="assets/admin-workspace/team-zh.png" target="_blank" rel="noopener"><img src="assets/admin-workspace/team-zh.png" alt="管理页的预览发布和访问授权" width="1440" height="1000" loading="lazy" class="workspace-preview"></a>
-  </div>
-  <details class="workspace-more"><summary>查看站点管理列表</summary>
-    <img src="assets/admin-workspace/light.png" alt="管理工作台" loading="lazy" width="1440" height="1000" class="workspace-preview">
-  </details>
-</div></section>
-
-<section id="quickstart"><div class="wrap">
-  <p class="section-label">04 / 第一次发布</p>
-  <h2>快速开始</h2>
-  <p class="sub">三步，大约一分钟。开始之前不需要写任何配置文件。</p>
-  <div class="steps">
-    <div class="step"><h3>安装</h3>
-      <p>需要 Python 3.9+。MySQL 安装 <code>html-golive[mysql]</code>，PostgreSQL 安装 <code>html-golive[postgres]</code>。</p>
-      <div class="term-wrap"><div class="snip"><span class="p">$</span> python3 -m pip install html-golive==0.10.0</div>
-        <button class="copy" type="button" aria-label="复制命令：python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="python3 -m pip install html-golive==0.10.0">复制</button></div></div>
-    <div class="step"><h3>发布一个页面</h3>
-      <p>指向任意 HTML 文件即可。它会扫描凭证、套用样式、内联资源并登记站点。</p>
-      <div class="term-wrap"><div class="snip"><span class="p">$</span> golive publish report.html --style minimal</div>
-        <button class="copy" type="button" aria-label="复制命令：golive publish report.html --style minimal" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="golive publish report.html --style minimal">复制</button></div></div>
-    <div class="step"><h3>把它跑起来</h3>
-      <p>本地验证请显式监听 <code>127.0.0.1</code>。配置可能改变默认监听地址；需要共享时再设置访问控制。</p>
-      <div class="term-wrap"><div class="snip"><span class="p">$</span> golive serve --host 127.0.0.1 --port 8787
-<span class="o">🚀 http://localhost:8787/  ·  管理后台：/admin</span></div>
-        <button class="copy" type="button" aria-label="复制命令：golive serve --host 127.0.0.1 --port 8787" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="golive serve --host 127.0.0.1 --port 8787">复制</button></div></div>
-  </div>
-</div></section>
-
-<section id="architecture"><div class="wrap">
-  <p class="section-label">05 / 架构与后端</p>
-  <h2>架构</h2>
-  <p class="sub">
-    三层可插拔接口。从左边这列起步，撑不住了再往右换——你的命令和你的页面
-    都不用改。
-  </p>
-  <div class="arch">
-    <div class="layer"><h3>存储</h3><ul>
-      <li><b>local</b> 本地文件系统（默认）</li>
-      <li><b>supabase</b> storage bucket</li>
-      <li><b>s3</b> MinIO / COS / OSS / TOS</li></ul></div>
-    <div class="layer"><h3>注册表</h3><ul>
-      <li><b>sqlite</b> 单文件（默认）</li>
-      <li><b>postgres / mysql</b> 服务端 DSN</li>
-      <li><b>supabase</b> PostgREST 表</li></ul></div>
-    <div class="layer"><h3>数据层</h3><ul>
-      <li><b>sqlite / postgres / mysql</b> 服务端代理</li>
-      <li><b>supabase</b> 页面直连，GRANT + RLS</li>
-      <li><b>none</b> 可选关闭数据层</li></ul></div>
-    <div class="layer"><h3>身份</h3><ul>
-      <li><b>none</b> 仅本机访问</li>
-      <li><b>token</b> 共享令牌</li>
-      <li><b>oidc</b> Google、Okta、Keycloak…</li></ul></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></svg></span><h3>发布前检查</h3>
+      <p>给发布命令加上 <code>--dry-run --json</code>，先核对目标站点、数据模型和扫描结果。预检不会写入站点、上传图片或调用 AI 模型。</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><path d="m12 13 8 8M16 17l3-3M18 19l3-3"/></svg></span><h3>让填表人只提交数据</h3>
+      <p>维护页面和查看数据可以分别授权。给填表人「仅提交」权限，他们可以新增记录，看不到别人填过的内容。</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg></span><h3>保存表单记录</h3>
+      <p>页面通过 <code>window.TemplateAPI</code> 保存、查询和分页读取记录。用 SQLite 即可起步，关掉浏览器后数据仍然保留。</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-4L4 15zM4 15l5 4"/></svg></span><h3>在浏览器里改页</h3>
+      <p>开启在线编辑后，维护者可以直接改错别字。有人先保存了新版本，系统会保留你的草稿，方便对照修改。</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2"/><path d="m12 15-3-3a22 22 0 0 1 2-4A13 13 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2Z"/><path d="M9 12H4s.5-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.5 4-2c1.1-1.6 0-5 0-5"/><circle cx="16" cy="8" r="1.5"/></svg></span><h3>恢复旧版页面</h3>
+      <p>如果新版表格不好用，可以选一个历史快照恢复旧版页面。当前权限和这段时间新增的记录都会保留。</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M6 6.5h.01"/></svg></span><h3>管理扫描规则</h3>
+      <p>在后台「安全扫描」里维护规则，也可用 YAML 扩展。命中强规则会阻止发布。开启 AI 复核后，处理告警可能产生模型费用。</p></div>
   </div>
 </div></section>
 
 <section id="agents"><span id="mysql" aria-hidden="true"></span><div class="wrap">
-  <p class="section-label">06 / 交给你的 AGENT</p>
-  <h2>让你的 Agent 负责发布</h2>
-  <p class="sub">通过 CLI 和随包 Skill 接入支持命令执行的 Agent，完成发布、回滚、数据管理与验证。按 Agent 选择 Skill 安装目录，无须绑定某个客户端。</p>
-  <div class="term-wrap"><div class="snip">python3 -m python3 -m pip install html-golive==0.10.0<br>golive skill install<br>golive skill status</div></div>
-  <div class="cta"><a class="btn primary" href="https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md">Agent 安装与使用指南 →</a><a class="btn ghost" href="https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md">四后端配置与验收</a></div>
+  <div>
+    <p class="section-label">04 / AGENT</p>
+    <h2>两个人在改同一份报告？</h2>
+    <p class="sub">先把项目关联到已发布的站点。如果同事抢先发布，下一次关联更新会返回 <code>baseline_conflict</code>。先比对改动，再决定怎样合并。</p>
+    <div class="section-links"><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md">Agent 安装指南 ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/security.md">安全扫描规则 ↗</a></div>
+  </div>
+  <div>
+    <h3>在原项目目录执行</h3>
+    <pre class="snip">golive link q3
+golive diff report.html --json
+golive publish report.html --linked --dry-run --json</pre>
+    <p class="note">这三条命令只做本地关联、比对和预检。确认要更新线上页面时，再去掉 <code>--dry-run</code>。不确定是否发布成功时，用 <code>golive status 操作ID</code> 查询。</p>
+    <p class="note">在发布主机上运行 <code>golive skill install</code> 安装随包 Skill，用 <code>golive skill status</code> 核对版本。</p>
+  </div>
+</div></section>
+
+<section id="architecture"><div class="wrap">
+  <p class="section-label">05 / 部署方式</p>
+  <h2>该怎么部署？</h2>
+  <p class="sub">个人使用从本机开始。需要登录访问或隔离预览时，再配置身份服务和独立域名。</p>
+  <table>
+    <thead><tr><th scope="col">使用方式</th><th scope="col">部署条件</th><th scope="col">页面与数据</th></tr></thead>
+    <tbody>
+    <tr><td>个人模式</td><td>本地目录和 Python 3.9+。</td><td>默认把 HTML 和 SQLite 数据存到本机。仅供自己使用时，监听回环地址即可。</td></tr>
+    <tr><td>团队模式</td><td>OIDC 登录与签名校验。公开页、私有页和管理后台各用一个 HTTPS 主机。</td><td>私有页面存放在本机，资源需内嵌。数据由服务端代理，支持 SQLite、PostgreSQL 和 MySQL 8.4+。</td></tr>
+    <tr><td>专业模式</td><td>在团队配置上增加独立预览主机，并注册对应的 OIDC 回调。</td><td>可预览静态页和 SQLite 动态页。每个动态候选版本使用独立测试库。</td></tr>
+    </tbody>
+  </table>
+  <p class="note">公开页面还可使用 S3 兼容存储、WebDAV 或 Supabase Storage。浏览器直连 Supabase 时，数据访问由 Supabase 行级安全策略控制。</p>
+  <div class="section-links"><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md">四种数据库的配置与验收 ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/webdav.md">WebDAV ↗</a><a href="https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md">路线图 ↗</a></div>
 </div></section>
 
 <section id="commands"><div class="wrap">
-  <p class="section-label">07 / 命令速查</p>
-  <h2>命令速查</h2>
-  <p class="sub">发布、运行、数据、迁移与诊断，覆盖完整使用流程。</p>
+  <details>
+    <summary>查看命令速查表</summary>
   <table>
     <tr><th scope="col">命令</th><th scope="col">作用</th></tr>
     <tr><td><code>publish</code></td><td>扫描、套样式、内联资源并部署一个 HTML 文件</td></tr>
@@ -356,10 +370,10 @@ footer a{color:var(--muted)}
     <tr><td><code>promote / status</code></td><td>发布指定候选并核对回执</td></tr>
     <tr><td><code>discard</code></td><td>关闭指定预览并清理测试数据</td></tr>
     <tr><td><code>list</code></td><td>列出所有已登记站点，含大小和 owner</td></tr>
-    <tr><td><code>rollback</code></td><td>回滚到之前的某个快照</td></tr>
+    <tr><td><code>rollback</code></td><td>从保留的快照恢复页面</td></tr>
     <tr><td><code>serve</code></td><td>启动 HTTP 服务和管理后台</td></tr>
     <tr><td><code>preview</code></td><td>本地预览一个文件，不登记站点</td></tr>
-    <tr><td><code>clone</code></td><td>抓取一个公开页面并重新发布</td></tr>
+    <tr><td><code>clone</code></td><td>抓取有权使用的公开页面并发布</td></tr>
     <tr><td><code>maintainer</code></td><td>给某个站点授予或撤销编辑权限</td></tr>
     <tr><td><code>admin</code></td><td>打开管理后台</td></tr>
     <tr><td><code>styles</code></td><td>列出 19 套内置视觉样式</td></tr>
@@ -370,26 +384,22 @@ footer a{color:var(--muted)}
     <tr><td><code>skill</code></td><td>安装并检查 AgentSkill 版本</td></tr>
     <tr><td><code>doctor</code></td><td>诊断配置和连通性</td></tr>
   </table>
+  </details>
 </div></section>
 
 <section id="get"><div class="wrap">
-  <p class="section-label">08 / 开始使用</p>
-  <h2>试一下</h2>
-  <p class="sub">
-    MIT 协议。四后端真实数据库验收，Linux / macOS 与 Python 3.9 / 3.11 / 3.12 CI。
-    欢迎提 issue 和 PR。
-  </p>
+  <h2>验证安装结果</h2>
+  <p class="sub">先运行 <code>golive verify</code> 做基础检查。完整验收还会通过浏览器写入样例记录、回读数据库，并检查重启后数据是否保留。</p>
   <div class="cta">
-    <a class="btn primary" href="https://pypi.org/project/html-golive/">从 PyPI 安装</a>
-    <a class="btn ghost" href="https://github.com/Songhonglei/html-golive">浏览源码</a>
-    <a class="btn ghost" href="https://github.com/Songhonglei/html-golive/blob/main/docs/manual.md">阅读手册</a>
+    <a class="btn primary" href="https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md">在 Mac 上验收 ↗</a>
+    <a class="btn ghost" href="https://github.com/Songhonglei/html-golive/releases/tag/v0.10.0">下载 0.10.0</a>
   </div>
 </div></section>
 
 </main>
 
 <footer><div class="wrap">
-  <div>MIT © 2026 Songhonglei · 本页由 html-golive 自己发布</div>
+  <div>MIT © 2026 Songhonglei</div>
   <div class="foot-links">
     <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md">路线图</a>
     <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">版本说明</a>
@@ -402,6 +412,28 @@ footer a{color:var(--muted)}
 </div></footer>
 
 <script>
+var demo = document.getElementById('terminal');
+var toggle = document.querySelector('.demo-toggle');
+var source = demo.getAttribute('src');
+function showTranscript(still){
+  demo.src = source + (still ? '#still' : '');
+  toggle.textContent = still ? toggle.dataset.play : toggle.dataset.show;
+}
+showTranscript(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+toggle.hidden = false;
+toggle.addEventListener('click',function(){showTranscript(!demo.src.endsWith('#still'));});
+
+var tabs = document.querySelectorAll('.choices button');
+tabs.forEach(function(tab){
+  tab.addEventListener('click',function(){
+    tabs.forEach(function(option){option.setAttribute('aria-pressed',String(option===tab));});
+    var shot = document.getElementById('shot');
+    shot.src = tab.dataset.src;
+    shot.alt = tab.querySelector('strong').textContent;
+    shot.parentElement.href = tab.dataset.src;
+    document.getElementById('shot-caption').textContent = tab.querySelector('span').textContent;
+  });
+});
 document.querySelectorAll('.copy').forEach(function(btn){
   btn.addEventListener('click', function(){
     var text = btn.getAttribute('data-copy') || '';

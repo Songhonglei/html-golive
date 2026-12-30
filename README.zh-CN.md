@@ -11,22 +11,21 @@
 
 [版本说明](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [另一台 Mac 复验](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent 使用指南](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [路线图](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md) · [English](README.md)
 
-### 30 秒快速开始
+### 在本机发布一份报告
+
+在 Python 3.9+ 虚拟环境中，进入 `report.html` 所在目录，依次执行下面三条命令。
 
 ```bash
-python3 -m pip install html-golive==0.10.0 && golive init
+python3 -m pip install html-golive==0.10.0
+golive publish report.html --slug q3
+golive serve start --host 127.0.0.1
 ```
 
-一键搞定，直接打印出可访问的网址 —— 打开就能看到页面。然后发布你自己的：
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.0" alt="用 html-golive 0.10.0 发布报告、启动本机服务并读取页面" width="760">
+</p>
 
-```bash
-golive publish report.html --name "季度报告" --slug q3
-# → http://localhost:8787/q3
-```
-
-遇到问题？运行 `golive verify`，把输出贴到 issue 里。
-**随需生长** —— 一个 yaml 即可切换 Supabase 或任意 S3 兼容后端
-（MinIO / 腾讯 COS / 阿里 OSS / 火山 TOS）。
+打开 [报告](http://localhost:8787/q3) 或 [管理后台](http://localhost:8787/admin)。这里仅允许本机访问。用完后运行 `golive serve stop`。
 
 ---
 
@@ -61,16 +60,10 @@ golive publish report.html --name "季度报告" --slug q3
 
 ## 为什么选 html-golive
 
-- **一条命令，一个 URL。** 不用构建、不用写服务端、不用云账号。
-  `golive publish` → 直接分享链接。
-- **一切皆单文件。** 目录和压缩包自动打包——CSS/JS 内联、图片压缩内嵌
-  （或走你自己的图床上传）。
-- **静态页面，真实数据。** 纯 HTML 页面通过 `window.TemplateAPI` /
-  `window.SupabaseAPI` 读写真实数据库，零服务端代码。
-- **技术栈完全自主。** 全部跑在你自己的基础设施上，发布/托管时零外呼
-  （[详情](#网络行为)）。
-- **生产习惯内建。** 短域名冲突校验、10 快照回滚、每次发布凭证/隐私
-  扫描、审计日志。
+- **报告更新，链接不变。** 第一次发布时指定路径。下一次用 `golive publish report.html --update q3` 更新原站点。
+- **表单可以保存数据。** 通过 `window.TemplateAPI` 读写记录，默认使用本机 SQLite。可以只允许填表人提交，限制他们查看历史记录。
+- **改版可以先试用。** 在配置好独立预览主机后，给验收组发预览链接。静态页和 SQLite 动态页支持按候选版本发布。
+- **页面可以回退。** 本地存储默认保留最近 10 个快照。回退恢复页面，保留当前权限和业务记录。
 
 ## 快速开始
 
@@ -350,11 +343,9 @@ golive doctor            # 确认 CLI 版本与运行中服务版本一致
 
 ### 网络行为
 
-golive 在发布/托管时**不产生任何外呼**。例外：`golive clone <url>`
-抓取目标页面；`golive preview` 首次运行从 `cdn.tailwindcss.com` 下载
-一次性 Tailwind 缓存（离线时静默降级）；注入的 CSS 风格引用公网字体
-CDN（可用 `GOLIVE_FONT_CDN_BASE` 替换）；以及你自己配置的图床命令
-与后端。
+默认的本地文件和 SQLite 配置可在本机运行。启用 OIDC、外部数据库、远端存储、图床或 AI 复核后，相关操作会连接你配置的服务。发布预检不上传图片，也不调用 AI，但可能检查数据库连接。
+
+`golive clone` 会访问目标网址，`golive preview` 首次运行会尝试下载 Tailwind 缓存。页面自身的外部资源和注入样式中的字体也可能发起网络请求。可用 `GOLIVE_FONT_CDN_BASE` 配置字体镜像。
 
 ## 数据层：给静态页面一个数据库
 

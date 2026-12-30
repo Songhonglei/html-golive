@@ -156,7 +156,7 @@ def run(args):
     item = {"operation": args.command}
     try:
         if args.command == "status":
-            result = pub.lookup_operation(args.ref)
+            result = pub.status(args.ref)
         elif get_config().storage.backend != "local":
             raise pub.Blocked("local_storage_required")
         elif args.command == "publish":

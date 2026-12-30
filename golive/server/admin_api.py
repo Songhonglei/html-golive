@@ -154,6 +154,9 @@ def handle(method: str, path: str, query: dict, body: bytes,
                 return _site_patch(identity, site, body, registry)
             if method == "DELETE":
                 return _site_delete(identity, site, body, registry, storage)
+        elif sub == "candidates":
+            from golive.server import preview
+            return preview.admin(identity, site, method, rest[3:], _parse_body(body))
         elif sub == "access" and method == "PUT":
             if not authz.can_edit_meta(identity, site):
                 return _err(403, "Owner or administrator required")
@@ -248,6 +251,13 @@ def _site_detail(identity, site, storage) -> tuple:
         from golive.backends.registry.group_store import get_group_store
         out["access"] = site_access.policies().get(site["site_id"])
         out["access_groups"] = [{"id": g["id"], "name": g["name"]} for g in get_group_store().list()]
+    from golive.config import get_config
+    if get_config().server.preview_base and authz.can_rollback(identity, site):
+        from golive.core import candidates
+        from golive.backends.registry.group_store import get_group_store
+        out["preview_enabled"] = True
+        out["candidate"] = candidates.find(site["site_id"])
+        out["review_groups"] = [{"id": g["id"], "name": g["name"]} for g in get_group_store().list()]
     return 200, out
 
 

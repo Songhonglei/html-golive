@@ -251,6 +251,7 @@ class ServerConfig:
     host: str = "127.0.0.1"
     port: int = 8787
     public_base: str = ""            # printed in publish URLs when set
+    preview_base: str = ""
     private_base: str = ""
     admin_base: str = ""
 
@@ -524,6 +525,7 @@ def _build(raw: dict, source_path: str) -> Config:
         raise ConfigError(f"server.port must be an integer "
                           f"(got {_get(raw, 'server', 'port')!r})")
     cfg.server.admin_base = str(_get(raw, "server", "admin_base", default="") or "").rstrip("/")
+    cfg.server.preview_base = str(_get(raw, "server", "preview_base", default="") or "").rstrip("/")
     cfg.server.private_base = str(_get(raw, "server", "private_base", default="") or "").rstrip("/")
     cfg.server.public_base = str(_get(raw, "server", "public_base", default="") or "").rstrip("/")
 

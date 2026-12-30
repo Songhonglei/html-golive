@@ -23,8 +23,11 @@ class AccessUnavailable(RuntimeError):
 
 
 def origins(cfg):
-    return {"public": cfg.server.public_base, "private": cfg.server.private_base,
-            "admin": cfg.server.admin_base}
+    result = {"public": cfg.server.public_base, "private": cfg.server.private_base,
+              "admin": cfg.server.admin_base}
+    if cfg.server.preview_base:
+        result["preview"] = cfg.server.preview_base
+    return result
 
 
 def validate_config(cfg):
@@ -38,7 +41,7 @@ def validate_config(cfg):
         parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username is not None
                 or parts.path or parts.query or parts.fragment or parts.hostname in hosts):
-            raise ValueError("Set distinct HTTPS hosts for public_base, private_base and admin_base")
+            raise ValueError("Set distinct HTTPS hosts for public_base, private_base, admin_base and any preview_base")
         hosts.add(parts.hostname)
     if cfg.auth.oidc_redirect_uri != cfg.server.admin_base + "/auth/callback":
         raise ValueError("Set the admin redirect URI and register both OIDC callbacks")

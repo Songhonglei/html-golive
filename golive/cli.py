@@ -2630,6 +2630,8 @@ def main(argv=None) -> int:
 
     from golive.core import agent
     agent.register(sub)
+    from golive.core import candidate_cli
+    candidate_cli.register(sub)
 
     # publish
     p = sub.add_parser("publish", help=t("arg.publish.help"))

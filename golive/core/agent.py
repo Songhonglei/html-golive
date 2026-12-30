@@ -156,7 +156,7 @@ def run(args):
     item = {"operation": args.command}
     try:
         if args.command == "status":
-            result = pub.lookup_operation(args.ref)
+            result = pub.status(args.ref)
         elif get_config().storage.backend != "local":
             raise pub.Blocked("local_storage_required")
         elif args.command == "publish":
@@ -169,6 +169,8 @@ def run(args):
         failed = pub.failed if "operation_id" in item else pub.failure
         if isinstance(exc, pub.Blocked):
             result = failed(item, exc.code, **exc.details)
+        elif isinstance(exc, site_access.ModelConflict):
+            result = failed(item, "model_conflict", next_step=str(exc))
         else:
             result = failed(item, "invalid_source_or_settings")
     except (Exception, KeyboardInterrupt):

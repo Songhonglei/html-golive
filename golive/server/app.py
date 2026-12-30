@@ -41,6 +41,13 @@ from golive.core import site_access
 from golive.config import get_config
 
 DEFAULT_PORT = 8787
+PRIVATE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+        "img-src data:; font-src data:; media-src data:; connect-src 'self'; "
+        "form-action 'none'; base-uri 'none'; frame-ancestors 'none'"),
+    "Referrer-Policy": "no-referrer",
+}
 
 
 def _state_errors(method):
@@ -127,6 +134,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
 
     channel = "legacy"
     private_oidc = None
+    preview_oidc = None
 
     def _route_origin(self):
         import ssl
@@ -134,7 +142,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path.rstrip("/") or "/"
         if path == "/health":
             return True
-        if not cfg.server.private_base and not cfg.server.admin_base:
+        if not (cfg.server.private_base or cfg.server.admin_base or cfg.server.preview_base):
             if site_access.policies():
                 raise site_access.AccessUnavailable()
             return True
@@ -153,6 +161,13 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             self.oidc = self.private_oidc
         if self.command not in ("GET", "HEAD") and self.headers.get("Origin") != origin:
             self._send_json(403, {"error": "Origin mismatch"})
+            return False
+        if self.channel == "preview":
+            self.oidc = self.preview_oidc
+            if path.startswith("/auth/") and self.command == "GET":
+                return True
+            from golive.server import preview
+            preview.serve(self)
             return False
         management = (path.startswith("/admin") or path.startswith("/api/admin")
                       or path.startswith("/api/sites"))
@@ -183,7 +198,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
     def _send(self, code: int, body: bytes, ctype: str = "text/html; charset=utf-8",
               extra_headers: dict = None):
         self.send_response(code)
-        if self.channel in ("admin", "private"):
+        if self.channel in ("admin", "private", "preview"):
             extra_headers = dict(extra_headers or {}, **{"Cache-Control": "private, no-store"})
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -254,11 +269,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
                 cfg = copy.deepcopy(get_config())
                 cfg.data.api_base = "/api/data/" + site["site_id"]
                 content = template_api.inject_into_html(content, ",".join(policy["models"]), cfg=cfg)
-            headers["Content-Security-Policy"] = (
-                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                "img-src data:; font-src data:; media-src data:; connect-src 'self'; "
-                "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
-            headers["Referrer-Policy"] = "no-referrer"
+            headers.update(PRIVATE_HEADERS)
         self._send(200, content.encode("utf-8"), extra_headers=headers)
 
     def _session_user(self):
@@ -320,7 +331,10 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         from golive.server import admin_api
         body = b""
         if method in ("POST", "PATCH", "DELETE", "PUT"):
-            body = self._read_body(admin_api.MAX_BODY_BYTES)
+            limit = admin_api.MAX_BODY_BYTES
+            if method == "POST" and parsed.path.rstrip("/").endswith("/candidates"):
+                limit = 12 * 1024 * 1024
+            body = self._read_body(limit)
             if body is None:
                 self._send_json(413, {"error": "body too large"})
                 return
@@ -748,11 +762,14 @@ def make_server(host: str = "127.0.0.1", port: int = DEFAULT_PORT):
     handler.auth = get_auth_provider()
     handler.oidc = _make_oidc()
     cfg = get_config()
-    if cfg.server.private_base or cfg.server.admin_base or site_access.policies():
+    if cfg.server.private_base or cfg.server.admin_base or cfg.server.preview_base or site_access.policies():
         site_access.validate_config(cfg)
         from golive.backends.auth.oauth import OIDCAuth
         handler.private_oidc = OIDCAuth(redirect_uri=cfg.server.private_base + "/auth/callback",
                                         separate_origin=True)
+        if cfg.server.preview_base:
+            handler.preview_oidc = OIDCAuth(redirect_uri=cfg.server.preview_base + "/auth/callback",
+                                           separate_origin=True)
     return _ThreadingServer((host, port), handler)
 
 

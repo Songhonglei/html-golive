@@ -79,7 +79,7 @@ class LocalStorage:
             site_access.check_write(site_id, html, site_access.policies())
             return self._commit(html, site_id, backup_previous, source_type)
 
-    def _commit(self, html, site_id, backup_previous, source_type, *, record=None):
+    def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id=""):
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -96,9 +96,15 @@ class LocalStorage:
         previous = p.read_text(encoding="utf-8") if p.exists() else None
         marker = p.with_name(".publishing")
         p.parent.mkdir(parents=True, exist_ok=True)
+        # Name the operation before swapping bytes. Only that operation can
+        # finish an interrupted activation, after checking its commit proof.
         marker.touch(mode=0o600)
+        marker.write_text(operation_id, encoding="ascii")
+        snapshot = None
         try:
-            self._replace(html, site_id, backup_previous)
+            if backup_previous and previous is not None:
+                snapshot = self._snapshot(site_id, previous, prune=False)
+            self._replace(html, site_id, False)
             try:
                 store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
                                    layers_present(html), models, __version__,
@@ -112,8 +118,12 @@ class LocalStorage:
         except Exception:
             if not p.exists() or p.read_text(encoding="utf-8") == previous:
                 marker.unlink(missing_ok=True)
+                if snapshot is not None:
+                    snapshot.unlink(missing_ok=True)
             raise
         marker.unlink()
+        if snapshot is not None:
+            self._prune(site_id)
         return p
 
     def _replace(self, html, site_id, backup_previous):
@@ -147,11 +157,12 @@ class LocalStorage:
         d.mkdir(parents=True, exist_ok=True)
         return d
 
-    def _snapshot(self, site_id: str, html: str) -> Path:
+    def _snapshot(self, site_id: str, html: str, *, prune=True) -> Path:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         snap = self._backup_dir(site_id) / f"{ts}.html"
         snap.write_text(html, encoding="utf-8")
-        self._prune(site_id)
+        if prune:
+            self._prune(site_id)
         return snap
 
     def _prune(self, site_id: str) -> None:

@@ -57,6 +57,12 @@ _JS_TEMPLATE = r"""
     table      : {table_json},
   }};
 
+  /* Routing hint only. The preview host authenticates and selects its own store. */
+  if (CFG.mode === 'local' && typeof location !== 'undefined' &&
+      /^\/p\/[0-9a-f]{{32}}$/.test(location.pathname)) {{
+    CFG.baseUrl = '/api/data/' + location.pathname.slice(3);
+  }}
+
   /* ── placeholder hard block ── */
   var _placeholderFound = CFG.modelCodes.find(function (c) {{
     return c.indexOf('__PLACEHOLDER__') !== -1 || c === '__PLACEHOLDER_MODEL_CODE__';

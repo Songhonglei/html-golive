@@ -256,7 +256,15 @@ input::placeholder,textarea::placeholder{
   #d-access .access-row > select {flex-basis:100px}
 }
 #d-access [hidden], #d-access[hidden] {display:none}
-#access-summary, #access-result {overflow-wrap:anywhere}
+#access-summary, #access-result, #d-preview {overflow-wrap:anywhere}
+#d-preview[hidden], #d-preview [hidden]{display:none}
+#d-preview .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+#d-preview input, #d-preview select{width:100%;min-width:0;max-width:100%}
+#d-preview label{display:block;margin:12px 0 5px;color:var(--muted);font-size:12px}
+#d-preview summary{cursor:pointer;padding:10px 0}
+#d-preview .sub{margin:6px 0 12px;font-size:12px}
+#preview-result{display:block;font-size:13px;margin-top:8px}
+#preview-link{font-weight:600}
 input[type=checkbox]{
   accent-color:var(--accent);
   min-height:20px;
@@ -2161,6 +2169,29 @@ td.actions button:hover{
     <button class="primary" id="d-save" data-i18n="btn.save"></button>
   </div>
 
+  <section class="section" id="d-preview" hidden>
+    <h4 data-i18n="preview.title"></h4>
+    <div id="preview-active" hidden>
+      <a id="preview-link" target="_blank" rel="noopener noreferrer" data-i18n="preview.open"></a>
+      <p class="sub" id="preview-meta"></p>
+      <p class="sub" id="preview-warnings" hidden></p>
+      <div class="actions">
+        <button id="preview-publish" type="button" class="primary" data-i18n="preview.promote"></button>
+        <button id="preview-discard" type="button" data-i18n="preview.discard"></button>
+      </div>
+    </div>
+    <details id="preview-form">
+      <summary id="preview-label"></summary>
+      <p class="sub" data-i18n="preview.help"></p>
+      <label for="preview-file" data-i18n="preview.file"></label>
+      <input type="file" id="preview-file" accept=".html,.htm,text/html">
+      <label for="preview-group" data-i18n="preview.group"></label>
+      <select id="preview-group"></select>
+      <div class="actions"><button id="preview-stage" type="button" data-i18n="preview.create"></button></div>
+    </details>
+    <span id="preview-result" role="status" aria-live="polite"></span>
+  </section>
+
   <section class="section" id="d-access" hidden>
     <h4 data-i18n="access.title"></h4>
     <div class="frow">
@@ -2679,6 +2710,29 @@ en: {
   "databackend.test.ok": "Connection successful. Backend is reachable.",
   "databackend.test.ok.tables": "Visible tables: {n}",
   "databackend.test.fail": "Connection failed.",
+  "preview.warnings": "{n} scan warnings · Check before publishing",
+  "preview.title": "Test version",
+  "preview.open": "Open preview ↗",
+  "preview.promote": "Publish this version",
+  "preview.discard": "Discard preview",
+  "preview.help": "Use a self-contained HTML file. Test records stay separate from production. Scans may use configured AI review.",
+  "preview.file": "HTML file",
+  "preview.group": "Review group · can manage test records",
+  "preview.team": "Site owners, admins and maintainers only",
+  "preview.create": "Create preview",
+  "preview.replace": "Replace preview and retire its link",
+  "preview.confirm": "Publish {id} to {url}? Access rules and production records stay unchanged. The page can be rolled back.",
+  "preview.remove": "Retire this link and permanently delete its test records?",
+  "preview.replaced": "Retire the current preview link and create a new test version?",
+  "preview.done": "Published to {url}. Production data was preserved.",
+  "preview.removed": "Preview and test data removed.",
+  "preview.choose": "Select an HTML file smaller than 10 MB.",
+  "preview.busy": "Working…",
+  "preview.conflict": "Site or preview changed. Reopen the site and review the latest version.",
+  "preview.blocked": "Scan blocked publication. Review the security rules.",
+  "preview.unsupported": "Use local HTML and SQLite or a static page. Inline resources and keep the same models.",
+  "preview.unknown": "Reopen the site to check the result before retrying.",
+  "preview.forbidden": "Permission changed. Reopen the site.",
   "access.title": "Site access",
   "access.mode": "Who can visit",
   "access.public": "Public",
@@ -3143,6 +3197,29 @@ zh: {
   "databackend.test.ok": "连接成功。后端可达。",
   "databackend.test.ok.tables": "可见表：{n} 个",
   "databackend.test.fail": "连接失败。",
+  "preview.warnings": "有 {n} 条扫描提醒，请在发布前核对",
+  "preview.title": "预览与发布",
+  "preview.open": "打开预览 ↗",
+  "preview.promote": "发布此版本",
+  "preview.discard": "放弃预览",
+  "preview.help": "上传单个内嵌资源的 HTML。测试数据独立保存。扫描可能调用已配置的 AI 复核。",
+  "preview.file": "HTML 文件",
+  "preview.group": "验收组 · 可管理测试数据",
+  "preview.team": "仅所有者、超管和维护者",
+  "preview.create": "生成预览",
+  "preview.replace": "替换预览，原链接将失效",
+  "preview.confirm": "将 {id} 发布到 {url}？保留线上权限和数据，页面可回退。",
+  "preview.remove": "关闭预览链接并永久删除该版本的测试数据？",
+  "preview.replaced": "确认停用当前预览链接并生成新版本？",
+  "preview.done": "已发布到 {url}，线上数据已保留。",
+  "preview.removed": "已放弃预览并清理测试数据。",
+  "preview.choose": "请选择小于 10 MB 的 HTML 文件。",
+  "preview.busy": "处理中…",
+  "preview.conflict": "站点或预览已变更。重新打开站点，核对最新版本。",
+  "preview.blocked": "安全扫描阻断，请核对扫描规则。",
+  "preview.unsupported": "请使用本地 HTML 和 SQLite 或静态页。资源需内嵌，数据模型需与线上一致。",
+  "preview.unknown": "请重新打开站点核对结果，再决定是否重试。",
+  "preview.forbidden": "权限已变更，请重新打开站点。",
   "access.title": "站点访问",
   "access.mode": "访问范围",
   "access.public": "公开",
@@ -3701,7 +3778,7 @@ function openDrawer(ref){
     $("d-sub").textContent = "slug: " + (s.slug || t("word.unset")) +
       " · id: " + s.site_id +
       " · owner: " + (s.owner || t("word.unset")) +
-      " · " + t("word.role") + ": " + s.role;
+      " · " + t("word.role") + ": " + t("role." + s.role);
     $("d-name").value = s.name || "";
     $("d-notes").value = s.notes || "";
     $("d-editable").checked = !!s.editable;
@@ -3711,6 +3788,7 @@ function openDrawer(ref){
     $("sec-transfer").style.display = canMeta ? "" : "none";
     $("sec-delete").style.display = canMeta ? "" : "none";
     renderAccess(s, canMeta);
+    renderPreview(s);
     renderMaints(s.maintainers || []);
     renderManifest(s.manifest, s.policy);
     renderScans(s.scans || []);
@@ -3745,6 +3823,81 @@ $("d-save").addEventListener("click", function(){
     loadSites();
   }).catch(function(e){ toast(e.message, true); });
 });
+
+function renderPreview(site) {
+  $("d-preview").hidden = !site.preview_enabled;
+  if (!site.preview_enabled) return;
+  var c = site.candidate, groups = $("preview-group");
+  $("preview-result").textContent = "";
+  $("preview-active").hidden = !c;
+  $("preview-form").open = !c;
+  $("preview-label").textContent = c ? t("preview.replace") : t("preview.create");
+  $("preview-publish").hidden = !["owner", "superadmin"].includes(site.role);
+  $("preview-file").value = "";
+  groups.replaceChildren(new Option(t("preview.team"), ""));
+  (site.review_groups || []).forEach(function(g){ groups.add(new Option(g.name, g.id)); });
+  if (c) {
+    groups.value = c.group || "";
+    $("preview-link").href = c.access_url;
+    $("preview-meta").textContent = [c.created_by, new Date(c.created_at).toLocaleString(),
+      groups.selectedOptions[0]?.text || c.group, "SHA-256 " + c.artifact_sha256.slice(0,12)].join(" · ");
+    $("preview-meta").title = c.candidate_id + " · " + c.artifact_sha256;
+    $("preview-warnings").hidden = !c.warnings;
+    $("preview-warnings").textContent = t("preview.warnings", {n:c.warnings});
+  }
+  previewPending(false);
+}
+function previewPending(busy) {
+  $("d-preview").querySelectorAll("button,input,select").forEach(function(el){el.disabled = busy;});
+}
+async function changePreview(action) {
+  var s = state.current, c = s.candidate;
+  var endpoint = "/api/admin/sites/" + encodeURIComponent(s.site_id) + "/candidates";
+  var result = $("preview-result"), body = {}, file = $("preview-file").files[0];
+  if (action === "stage") {
+    if (!file || !/\.html?$/i.test(file.name) || file.size >= 10485760) {
+      result.textContent = t("preview.choose"); return;
+    }
+    if (c && !confirm(t("preview.replaced"))) return;
+    body.group = $("preview-group").value;
+    body.previous = c ? c.candidate_id : "";
+  } else {
+    if (!c || !confirm(action === "promote" ? t("preview.confirm",
+      {id:c.artifact_sha256.slice(0,12), url:c.production_url}) : t("preview.remove"))) return;
+    endpoint += "/" + encodeURIComponent(c.candidate_id) + "/" + action;
+  }
+  result.textContent = t("preview.busy");
+  previewPending(true);
+  try {
+    if (action === "stage") body.html = await file.text();
+    if (state.current !== s) return;
+    var reply = await api("POST", endpoint, body);
+    if (state.current !== s) return;
+    s.candidate = action === "stage" ? reply : null;
+    renderPreview(s);
+    if (action === "promote") {
+      result.textContent = t("preview.done", {url:reply.access_url});
+      loadSites();
+      var latest = await api("GET", "/api/admin/sites/" + encodeURIComponent(s.site_id)).catch(function(){return null;});
+      if (latest && state.current === s) {
+        renderSnaps(latest.snapshots || []);
+        renderManifest(latest.manifest, latest.policy);
+      }
+    }
+    if (action === "discard") result.textContent = t("preview.removed");
+  } catch(e) {
+    if (state.current !== s) return;
+    result.textContent = e.status === 403 ? t("preview.forbidden") :
+      (e.status === 409 || e.status === 404) ? t("preview.conflict") :
+      e.code === "scan_blocked" ? t("preview.blocked") :
+      e.status === 422 ? t("preview.unsupported") : t("preview.unknown");
+  } finally {
+    if (state.current === s) previewPending(false);
+  }
+}
+$("preview-stage").onclick = function(){ changePreview("stage"); };
+$("preview-publish").onclick = function(){ changePreview("promote"); };
+$("preview-discard").onclick = function(){ changePreview("discard"); };
 
 function roleOptions(select, role) {
   select.replaceChildren();

@@ -123,10 +123,41 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
                   checks={"scan": "passed", "publication": "committed"})
 
     def record(db, manifest):
+        result["published_at"] = manifest["published_at"]
         result["baseline"] = baseline(site, html, policy, manifest["published_at"])
         if finish:
             finish(db, result)
         save(db, result)
 
-    storage._commit(html, sid, not creating, source_type, record=record)
+    storage._commit(html, sid, not creating, source_type, record=record, operation_id=item["operation_id"])
     return result
+
+
+def status(op_id):
+    """Finish only a proven commit interrupted before removing its own marker."""
+    result = lookup_operation(op_id)
+    sid = result.get("site_id")
+    if not sid or result["status"] != "published":
+        return result
+    from golive.backends.storage.local import LocalStorage
+    storage = LocalStorage()
+    path = storage.site_path(sid)
+    marker = path.with_name(".publishing")
+    if not marker.exists():
+        return result
+    pending = dict(result, ok=False, status="pending", code="reconcile", write_state="unknown",
+                   next_step="Verify the incomplete publication and restore the matching backup.")
+    try:
+        with storage._write_lock(sid), site_access.guard():
+            if not marker.exists() or marker.read_text(encoding="ascii") != op_id:
+                return result
+            if get_config().storage.backend != "local":
+                return pending
+            html = path.read_bytes().decode("utf-8")
+            if digest(html) != result["artifact_sha256"] or version(sid) != result.get("published_at"):
+                return pending
+            site_access.check_write(sid, html, site_access.policies())
+            marker.unlink()
+            return result
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        return pending

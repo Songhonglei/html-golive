@@ -100,7 +100,7 @@ def _store(cfg=None):
 
 def handle(method: str, path: str, query: dict, body: bytes,
            headers: Optional[dict] = None, cfg=None, *, allowed_models=None,
-           protected_models=None) -> tuple:
+           protected_models=None, store=None) -> tuple:
     """Route an /api/data/* request. Returns (status, payload, headers)."""
     if cfg is None:
         from golive.config import get_config
@@ -122,7 +122,8 @@ def handle(method: str, path: str, query: dict, body: bytes,
         return _err(404, f"unknown table: {rest[0]}")
 
     try:
-        store = _store(cfg)
+        if store is None:
+            store = _store(cfg)
     except Exception as e:  # noqa: BLE001 — surface init failure as 500
         return _err(500, f"data backend init failed: {e}")
     if store is None:  # pragma: no cover — guarded above

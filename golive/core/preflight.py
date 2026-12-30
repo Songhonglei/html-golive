@@ -4,6 +4,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+from pathlib import Path
+import re
 import sqlite3
 import sys
 
@@ -37,6 +39,57 @@ def lookup(ref, cfg, by_slug=False):
     from golive.backends.factory import get_registry
     registry = get_registry(cfg)
     return registry.get_by_slug(ref) if by_slug else registry.resolve(ref)
+
+
+def _existing_pages(cfg):
+    """Use the registry, including old pages without a model manifest. No DDL."""
+    backend = cfg.registry.backend
+    if backend in ("", "sqlite"):
+        path = peek_home() / "registry.db"
+        if not path.exists():
+            return
+        with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='sites'").fetchone():
+                return
+            ids = [row[0] for row in db.execute("SELECT site_id FROM sites")]
+    elif backend in ("postgres", "mysql"):
+        with sql_connect(cfg, backend) as db:
+            ids = [row["site_id"] for row in db.execute("SELECT site_id FROM sites").fetchall()]
+    else:
+        from golive.backends.factory import get_registry
+        from golive.backends.registry import paginated_registry_list
+        ids = [row["site_id"] for row in paginated_registry_list(get_registry(cfg))]
+    for sid in ids:
+        page = peek_home() / "sites" / sid / "index.html"
+        if page.with_name(".publishing").exists():
+            raise RuntimeError("Incomplete publication")
+        yield page.read_text(encoding="utf-8")
+
+
+def _has_rows(cfg, models):
+    """Do not construct a TemplateStore here: its initializer creates tables."""
+    table = cfg.data.templates_table or "golive_templates"
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
+        raise ValueError("Invalid template table")
+    backend = cfg.data.backend
+    if backend in ("", "sqlite"):
+        path = Path(cfg.data.sqlite_path).absolute() if cfg.data.sqlite_path else peek_home() / "data.db"
+        if not path.exists():
+            return False
+        with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name=? COLLATE NOCASE", (table,)).fetchone():
+                return False
+            return any(db.execute(f"SELECT 1 FROM {table} WHERE model_code=? LIMIT 1",
+                                  (model,)).fetchone() for model in models)
+    if backend not in ("postgres", "mysql"):
+        raise ValueError("Private data requires server-side storage")
+    with sql_connect(cfg, backend) as db:
+        exists = ("SELECT 1 WHERE to_regclass(%s) IS NOT NULL" if backend == "postgres" else
+                  "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=%s")
+        if not db.execute(exists, (table,)).fetchone():
+            return False
+        return any(db.execute(f"SELECT 1 FROM {table} WHERE model_code=%s LIMIT 1",
+                              (model,)).fetchone() for model in models)
 
 
 def inspect_source(args, report):
@@ -98,11 +151,10 @@ def inspect_source(args, report):
     if result.blocked:
         return "scan_blocked"
     model = args.data_model or template_api.extract_model_code_from_html(html)
-    if not model and args.update and cfg.storage.backend == "local":
-        path = peek_home() / "sites" / target["site_id"] / "index.html"
-        if path.is_file():
-            model = template_api.extract_model_code_from_html(path.read_text(encoding="utf-8"))
-    if model or template_api.detect_usage(html):
+    uses_api = template_api.detect_usage(html)
+    if not model and uses_api and args.update and cfg.storage.backend == "local":
+        model = template_api.extract_model_code_from_html(live)
+    if model or uses_api:
         if not data_backend_ready(cfg)[0]:
             return "data_unavailable"
         report["models"] = list(dict.fromkeys(x.strip() for x in (model or "default").split(",") if x.strip()))
@@ -116,6 +168,13 @@ def inspect_source(args, report):
         return "model_conflict"
     if not policy and set(report.get("models", [])) & site_access.protected_models(current):
         return "model_conflict"
+    if not target and scope != "public" and report.get("models"):
+        try:
+            site_access.check_other_pages(report["models"], _existing_pages(cfg))
+            if _has_rows(cfg, report["models"]):
+                return "model_conflict"
+        except site_access.ModelConflict:
+            return "model_conflict"
     return "ok"
 
 
@@ -136,4 +195,3 @@ def preflight(args):
         print("Preflight:", report["status"], code, file=sys.stdout)
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return int(code != "ok")
-

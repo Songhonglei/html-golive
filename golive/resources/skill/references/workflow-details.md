@@ -2,9 +2,9 @@
 
 `golive` is a **self-hosted** static-HTML deployment tool. One command
 turns a local HTML file into a URL served by the user's own machine.
-Everything — sites, database, uploads — lives under `$GOLIVE_HOME`
-(default `~/.golive/`). There is no vendor account, no cloud tenancy and
-no remote control plane.
+By default, local pages and SQLite data live under `$GOLIVE_HOME`.
+Check `golive context` for the actual directory, configured database
+and any remote storage before reading or publishing.
 
 **Scope boundary — read this first.** This skill covers *only* the local
 `golive` CLI documented here. If a command below is missing from
@@ -69,6 +69,9 @@ golive publish page.html --name "Report" --slug report
 - Output includes `site_id`, `slug` and the URL. Report the URL back.
 
 ### Update an existing site
+
+For concurrent writers, private access or a reviewed candidate, follow the
+[team publishing steps](cli.md#team-publishing) first.
 
 Updating means *republishing to the same site*, which also creates a
 rollback snapshot. Find the target first:

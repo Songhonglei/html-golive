@@ -1,6 +1,6 @@
-# MySQL setup and acceptance (v0.9.8+)
+# MySQL setup and acceptance (v0.10.0+)
 
-> 本指南适用于 0.9.8。使用 PyPI 安装同版本 CLI 与 MySQL extra，手工导入 Skill 时使用对应的 0.9.8 Release 产物，并确认运行服务已重启到同一版本。
+> 本指南适用于 0.10.0。使用 PyPI 安装同版本 CLI 与 MySQL extra，手工导入 Skill 时使用对应的 0.10.0 Release 产物，并确认运行服务已重启到同一版本。
 
 Use an isolated project home and a dedicated MySQL 8.4+ test database. The
 registry and business data both support MySQL; HTML remains in local files or
@@ -13,7 +13,7 @@ environment with Python 3.9+ and install the exact version:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --upgrade 'html-golive[mysql]==0.9.8'
+.venv/bin/python -m pip install --upgrade 'html-golive[mysql]==0.10.0'
 .venv/bin/golive --version
 .venv/bin/golive skill install --target .codebuddy/skills
 .venv/bin/golive skill status
@@ -27,7 +27,7 @@ Do not silently use another globally installed CLI.
 WorkBuddy project skills live in `.codebuddy/skills/<skill-name>/SKILL.md`.
 Open this directory as a WorkBuddy project and reload/reopen its task so the
 skill is actually loaded. Verify the loaded name is `html-golive` and its
-version is `0.9.8`. For other agents, use their documented skills directory
+version is `0.10.0`. For other agents, use their documented skills directory
 with `--target`; the target is the **parent** of `html-golive`, not the skill
 folder itself. `--force` backs up an old installed copy before replacing it.
 
@@ -86,7 +86,7 @@ golive verify --json
 
 Use `db init` for the configured MySQL tables; the general `init` quickstart is
 not needed here. Confirm `registry.backend` and `data.backend` are both mysql,
-CLI/skill/running-service versions are all 0.9.8, doctor reports MySQL, and
+CLI/skill/running-service versions are all 0.10.0, doctor reports MySQL, and
 verify returns `ok: true` with exit code 0. A running service retains its
 startup environment: after changing the DSN, stop/start it with that env loaded.
 
@@ -138,12 +138,12 @@ commands, but do not remove them before review. Report any skipped/failed step
 with the original error (secrets removed); never claim a fallback backend passed.
 
 
-## 源码后续改进（尚未发布）
+## 完整验收
 
 新代码支持 `golive context --json` 自动选择配置/服务端口并展示来源，后台默认测试当前后端。
 `golive data sort --id <id> --sort-index 100 --json` 调整排序，
 `golive data list --page-no 2 --page-size 10` 检查分页，写入支持 `--json`。
-安装源码的 `[verify]` 扩展后，使用 `golive verify --full --json --report-dir <新目录>`，
+安装同版本的 `[verify]` 扩展后，使用 `golive verify --full --json --report-dir <新目录>`，
 或加 `--browser-channel chrome`，执行真实浏览器、SQL 证据、后台回滚及重启持久化验收。
 每项都会标注 passed/failed/skipped；基础 verify 的 ok:true 只代表基础覆盖。
 隔离数据库脚本位于源码 `scripts/mysql_sandbox.py`，详细边界、凭证与清理说明见

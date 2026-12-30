@@ -2,7 +2,11 @@
 
 *[中文版在下方](#升级-html-golive中文)*
 
-For the upcoming release, service control verifies recorded PID/HOME before
+For 0.10.0, back up the entire HOME, group state, configuration and external databases. Review [private access and downgrade limits](release-0.10.0.md) before enabling protected traffic. Stop that traffic before reverting to older code.
+
+升级至 0.10.0 前备份目录、组控制状态、配置与外部数据。先核对[私有站点设置](private-sites.zh-CN.md)，降级前先停止受保护站点的外部访问。
+
+Service control verifies recorded PID/HOME before
 signalling. If `serve stop`/`restart` refuses an unverifiable record, inspect
 `context --json` / `doctor --json` and use the original service terminal or
 supervisor. Do not remove a live record or force-kill a guessed PID. See

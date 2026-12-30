@@ -5,21 +5,16 @@
 [![Python](https://img.shields.io/pypi/pyversions/html-golive)](https://pypi.org/project/html-golive/)
 [![License: MIT](https://img.shields.io/github/license/Songhonglei/html-golive)](https://github.com/Songhonglei/html-golive/blob/main/LICENSE)
 
-> **Self-hosted one-command HTML deployment — Vercel-lite for your intranet.**
+**Publish HTML on your own server.** Share a report, restrict a team ledger to selected members or review an update against isolated test data.
 
-Turn any HTML file, project folder or zip archive into a shareable URL on
-your own machine, NAS, VPS or intranet server.
+**New in 0.10.0** · Private sites, version-aware Agent updates and protected previews. Promote the exact HTML your team reviewed and keep the production URL, permissions and data.
 
-**v0.9.8: reliable publishing, recovery and team workflows.** Start with SQLite, or use PostgreSQL, MySQL 8.4+ or Supabase. This release adds identity-preserving recovery, local editing conflict checks, team groups, same-host shared login state and WebDAV page storage.
-
-Install `html-golive==0.9.8` and keep the CLI, running service and Agent Skill on the same version. See [release scope and validation](docs/release-0.9.8.md) for supported configurations and acceptance boundaries.
-
-[Backend setup and acceptance](https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md) · [Agent setup & usage](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [v0.9.8 release](https://github.com/Songhonglei/html-golive/releases/tag/v0.9.8)
+[Release notes](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [Install on a Mac](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent guide](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [中文](https://github.com/Songhonglei/html-golive/blob/main/README.zh-CN.md)
 
 ### 30-second quickstart
 
 ```bash
-pip install html-golive && golive init
+python3 -m pip install html-golive==0.10.0 && golive init
 ```
 
 That sets up everything and prints live URLs — open one and you're done.
@@ -35,7 +30,7 @@ golive publish report.html --name "Q3 Report" --slug q3
 </p>
 
 Something not working? Run `golive verify` and paste the output into an issue.
-For optional real-browser, SQL and restart checks, see [full acceptance and diagnostics](docs/acceptance.md) (included in 0.9.8).
+For optional real-browser, SQL and restart checks, see [full acceptance and diagnostics](https://github.com/Songhonglei/html-golive/blob/main/docs/acceptance.md).
 
 ---
 
@@ -43,6 +38,7 @@ For optional real-browser, SQL and restart checks, see [full acceptance and diag
 
 - [Why html-golive](#why-html-golive)
 - [Quickstart](#quickstart)
+- [Team publishing](#team-publishing)
 - [Upgrading](#upgrading)
 - [Features](#features)
 - [Architecture](#architecture)
@@ -181,6 +177,31 @@ signature-verified against the IdP's published keys (requires `pip install
 > there. See [manual §16](https://github.com/Songhonglei/html-golive/blob/main/docs/manual.md#16-identity--login) for details.
 
 ---
+
+## Team publishing
+
+Use the local CLI on the publishing host. Public pages remain the default. Private pages require local storage, verified OIDC and separate HTTPS hosts. Set page and data grants independently from editing permissions.
+
+| Setup | Choose it for | Data |
+| --- | --- | --- |
+| Personal | Public reports and one-command publishing | SQLite by default |
+| Team | Private pages with view, submit, edit or manage access | SQLite, PostgreSQL or MySQL 8.4+ |
+| Professional | A protected review link and exact promotion | Static HTML or SQLite, with a separate preview host |
+
+![Preview, publish and manage access](https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/admin-workspace/team-en.png)
+
+Check an existing site before publishing a revision. After review, use the candidate ID from the result.
+
+```sh
+golive access ledger
+golive stage ledger updated.html --dry-run --json
+golive stage ledger updated.html --expect BASELINE --json
+golive promote ledger CANDIDATE_ID --json
+```
+
+Replace BASELINE with the stage preflight's baseline. Verify the preview before promotion. The local `preview` command remains available for single-file development. Agents can use `link`, `checkout`, `diff` and `publish --linked` to detect conflicting edits. Use `status OPERATION_ID` when a receipt is lost.
+
+[Team setup](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [Agent commands](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [Database guide](https://github.com/Songhonglei/html-golive/blob/main/docs/backend-validation.md)
 
 ## Upgrading
 
@@ -420,17 +441,9 @@ docker compose --profile minio up -d        # + local S3 stack for images
 
 ## Roadmap
 
-Prioritize reliable single-instance and Agent publishing. Work is ordered by
-acceptance gates; there are no committed release dates.
+Version 0.10.0 delivers M1–M4, covering preflight, private sites, Agent collaboration and isolated preview promotion. Next validation targets include a second Mac, enterprise OIDC and reverse proxies. Support for additional preview databases depends on isolation and rollback tests.
 
-- **P0 — Deliver the accepted fixes:** close service-control identity boundaries, review PR #7, align versions/artifacts, and accept clean installs and upgrades (0.9.8).
-- **P1 — Reliability:** backup/restore and migration drills, upgrade/recovery guidance, Agent/CLI failure contracts, accurate large-data statistics/search/pagination, and Docker/TLS coverage.
-- **P2 — Collaboration:** editing conflict detection and group permissions are included in 0.9.8 following confirmed team demand; [scope and compatibility](docs/collaboration.md).
-- **P3 — First slice:** [same-host shared login/control state](docs/shared-state.md) and [WebDAV page storage](docs/webdav.md) are included in 0.9.8. Cross-host HA and target NAS acceptance remain separate; single-instance users need no added infrastructure.
-
-See the [complete prioritized backlog and milestone gates](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md).
-The 0.9.8 release includes the implemented diagnostics, CLI and full-acceptance fixes;
-remaining environment coverage is tracked separately from future feature work.
+[Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [Acceptance results](https://github.com/Songhonglei/html-golive/blob/main/docs/team-publishing-results.zh-CN.md)
 
 ## Contributing
 

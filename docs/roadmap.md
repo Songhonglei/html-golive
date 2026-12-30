@@ -1,14 +1,29 @@
-# OpenGoLive development plan and prioritized backlog
+# OpenGoLive roadmap
 
-Release update 2026-11-07: the implemented P0–P3 first-slice work is included in 0.9.8. The detailed entries below retain their historical implementation and acceptance context. See [release scope](release-0.9.8.md) for current distribution and limitations.
+[中文版](roadmap.zh-CN.md) · [0.10.0 release](release-0.10.0.md) · [Acceptance results](team-publishing-results.zh-CN.md)
 
-The proposed team publishing follow-up is documented in the [implementation plan](team-publishing-plan.zh-CN.md) and [acceptance plan](team-publishing-acceptance.zh-CN.md) (Chinese).
+## Delivered in 0.10.0
 
-Updated: 2026-11-06. [中文版](roadmap.zh-CN.md)
+| Milestone | Shipped | Evidence |
+| --- | --- | --- |
+| M1 | Consistent model bindings, rollback, security rules and read-only preflight | [#25](https://github.com/Songhonglei/html-golive/pull/25) |
+| M2 | OIDC private sites and per-site data grants | [#26](https://github.com/Songhonglei/html-golive/pull/26) |
+| M3 | Agent checkout, comparison, version conflicts and receipts | [#27](https://github.com/Songhonglei/html-golive/pull/27) |
+| M4 | Isolated previews, exact promotion and reconciliation | [#28](https://github.com/Songhonglei/html-golive/pull/28) |
 
-Prioritize reliable single-instance, intranet and AI Agent publishing: deliver the accepted fixes, make upgrades/recovery and automation failures verifiable, then expand collaboration and infrastructure. Work follows milestone gates rather than unconfirmed dates. The implemented first slice is delivered in `0.9.8`; future release dates follow their acceptance gates.
+## Next checks
 
-## Status and evidence
+1. Repeat fresh installation and upgrade on another Mac. Verify the CLI, active service, Skill and restored data.
+2. Verify OIDC sign-in, revocation, cache isolation and callback routing on the target enterprise gateway.
+3. Evaluate PostgreSQL and MySQL previews only after isolation, concurrency and recovery tests. Keep private remote storage and cross-host coordination under separate review.
+
+[Original design](team-publishing-plan.zh-CN.md) · [Test plan](team-publishing-acceptance.zh-CN.md)
+
+## Historical record through 0.9.8
+
+The following priorities and delivery gates describe earlier releases. Their milestone numbers predate the team publishing plan above.
+
+### Status and evidence
 
 - Diagnostics, CLI, full acceptance and REL-01 lifecycle protection were merged via [PR #7](https://github.com/Songhonglei/html-golive/pull/7) as `c0c54cbf4c97f694a8c59e2044aacacce7cb5782`; runtime baseline: `3af077b`.
 - All eight CI checks passed at the runtime baseline; 1182 local tests passed. Earlier independent f2d8254 diagnostic acceptance passed 46 CLI checks and 125 regressions; REL-01 added 16 CLI commands and 143 focused regressions. These checks do not replace 0.9.8 artifact/upgrade acceptance.
@@ -16,7 +31,7 @@ Prioritize reliable single-instance, intranet and AI Agent publishing: deliver t
 - P3 passed independent acceptance for same-host shared login and public wölkli WebDAV. The owned remote collection was confirmed removed. See the [0.9.8 stage summary](stage-summary-0.9.8.md).
 - This plan tracks execution: REL-01/REL-02 and REL-03 candidate artifacts are complete. REL-04 candidate installation, upgrade and code rollback passed; the historical accepted artifact has an ID-restore limitation (#11); the DATA-01 source fix has independent acceptance and the remaining P1 CI and installed checks are recorded. Official publication and business deployment are outside this execution. See the [candidate checklist](release-0.9.8.md).
 
-## Implemented; awaiting release delivery
+### Implemented; awaiting release delivery
 
 Do not schedule these as new feature work. Carry them into version, installation and upgrade acceptance.
 
@@ -29,7 +44,7 @@ Do not schedule these as new feature work. Carry them into version, installation
 | SSL/proxy/MySQL diagnostics; isolated MySQL helper | Implemented; native sandbox lifecycle accepted | Environment coverage under ENV-01/ENV-02 |
 | verify --full, browser/SQL/restart evidence and private reports | Implemented; local SQLite/MySQL passed | Artifact acceptance; broader matrix under QA-01 |
 
-## Complete backlog
+### Complete backlog
 
 P0 gates the next release. P1 addresses data and automation reliability. P2 follows demonstrated collaboration demand. P3 first-slice development and independent acceptance are complete for the tested environments. Other NAS targets and cross-host environments have separate acceptance gates. “Pending” is neither an implementation promise nor a declaration of a discovered fault.
 
@@ -53,7 +68,7 @@ P0 gates the next release. P1 addresses data and automation reliability. P2 foll
 
 REL-01 was reproduced and fixed: stop at ce7b3aa terminated this run's unrelated Python sleeper in a fresh HOME. PID/HOME checks now guard stop, escalation and startup; restart aborts after failed stop and invalid/replaced records are preserved. Independent CLI acceptance and all 16 real MySQL/Chrome stages passed. See [REL-01 validation](validation-rel01.md). Only newly created test resources were controlled; existing acceptance services/databases were not modified.
 
-## Milestone order
+### Milestone order
 
 | Milestone | Scope | Entry condition | Deliverable / exit gate |
 | --- | --- | --- | --- |
@@ -65,7 +80,7 @@ REL-01 was reproduced and fixed: stop at ce7b3aa terminated this run's unrelated
 
 Do not invent dates or effort estimates before capacity and environments are confirmed. Split work into issues/PRs before implementation, recording dependencies, acceptance cases, evidence paths and actual coverage. Update task status after delivery; reprioritization must explain user benefit and displaced work.
 
-## Boundaries
+### Boundaries
 
 - Single-instance Agent publishing, clear diagnosis, recovery and accurate data come first. Shared sessions have little benefit for local CLI/static-token users and must not introduce mandatory shared infrastructure.
 - WebDAV adapts page-file storage; it does not automatically provide hosting, shared login, group permissions, database backup or availability guarantees.

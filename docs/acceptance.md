@@ -1,6 +1,6 @@
 # Database diagnostics and full acceptance
 
-The diagnostics and acceptance commands described here are included in `0.9.8`. Historical results below remain bound to their recorded source/artifact baselines.
+The diagnostics and acceptance commands described here are available in `0.10.0`. See the [team publishing validation](team-publishing-results.zh-CN.md) for the M1–M4 integration build. Historical results below remain bound to their recorded source/artifact baselines.
 
 `golive context --json` resolves the probe port from explicit `--port`, a live
 managed service record in the current `GOLIVE_HOME`, `server.port`, then 8787.

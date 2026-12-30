@@ -1,6 +1,6 @@
 # OpenGoLive 团队发布验收计划
 
-执行状态见各阶段实现 PR · 基线：0.9.8 · [实施方案](team-publishing-plan.zh-CN.md) · [Issue #22](https://github.com/Songhonglei/html-golive/issues/22)
+[34 项验收结果](team-publishing-results.zh-CN.md) · [0.10.0 版本说明](release-0.10.0.md) · 基线：0.9.8 · [实施方案](team-publishing-plan.zh-CN.md) · [Issue #22](https://github.com/Songhonglei/html-golive/issues/22)
 
 ## 环境与证据
 

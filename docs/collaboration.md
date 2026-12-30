@@ -1,6 +1,6 @@
-# Team collaboration (P2 development)
+# Team collaboration
 
-Tracked in [#16](https://github.com/Songhonglei/html-golive/issues/16), on a separate P2 branch based on PR #14. These changes are not a published release or a change to the fixed P1 acceptance baseline. Pin the commit and installed artifact when validating.
+Site management roles and data grants are separate. See [team publishing](release-0.10.0.md) for protective access, preview and promotion, and [Agent workflows](agents.md) for guarded CLI updates. The earlier editing and group work is tracked in [#16](https://github.com/Songhonglei/html-golive/issues/16).
 
 ## Conditional editing
 
@@ -18,7 +18,7 @@ For an Agent:
 
 Existing custom save clients must adopt this contract. Re-publish legacy pages to update their injected editor script; a legacy client receives 428 instead of silently overwriting newer content. The security scan and ACL checks remain mandatory.
 
-Atomic conditional editing currently requires **local storage on macOS/Linux**. `storage.backend=s3` or `supabase` returns **501**, `conditional_write_unsupported`, for editor saves; reads and normal publishing remain supported. The data/registry backend can independently be SQLite, MySQL, PostgreSQL or Supabase. Remote storage needs a native conditional-write implementation before online editing is enabled there. Direct filesystem writes and multiple independent HOMEs are outside the lock contract. CLI publishing and rollback remain explicit unconditional operations; stale editors are rejected after their content changes. Reverting to byte-identical content yields the same hash revision.
+Atomic conditional editing currently requires **local storage on macOS/Linux**. `storage.backend=s3` or `supabase` returns **501**, `conditional_write_unsupported`, for editor saves; reads and normal publishing remain supported. The data/registry backend can independently be SQLite, MySQL, PostgreSQL or Supabase. Remote storage needs a native conditional-write implementation before online editing is enabled there. Direct filesystem writes and multiple independent HOMEs are outside the lock contract. Plain CLI updates and rollback are unconditional. Use `publish --linked` or `--expect` for conditional updates; stale editors are rejected after their content changes. Reverting to byte-identical content yields the same hash revision.
 
 ## Groups and inheritance
 

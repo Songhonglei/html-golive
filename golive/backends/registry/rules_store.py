@@ -436,6 +436,8 @@ def get_merged_rules_for_scanner(extra_files=None) -> dict:
         if item["id"] not in disabled:
             item["keywords"] = json.loads(item["keywords"] or "[]")
             enabled.append(item)
+    # Keep the historical masking order for overlapping matches.
+    enabled.sort(key=lambda item: (not item["builtin"], item["name"]))
     for path in extra_files or []:
         for item in _load_builtin_rules(path):
             item["keywords"] = json.loads(item["keywords"] or "[]")

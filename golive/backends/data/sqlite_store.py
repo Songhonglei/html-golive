@@ -274,7 +274,14 @@ class TemplateStore:
         values are always bound parameters.
         """
         parts, params = [], []
+        from golive.core.site_access import MODEL_SCOPE
         for col, (op, val) in (filters or {}).items():
+            if col is MODEL_SCOPE:
+                operator = "IN" if op == "include" else "NOT IN"
+                marks = ", ".join(["?"] * len(val))
+                parts.append(f"model_code {operator} ({marks})")
+                params.extend(val)
+                continue
             if col not in FILTERABLE:
                 raise ValueError(f"column not filterable: {col}")
             if op == "eq":

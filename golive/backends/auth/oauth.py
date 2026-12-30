@@ -114,7 +114,7 @@ class OIDCAuth(AuthProvider):
                  scopes: str = "openid email profile",
                  session_ttl: int = 8 * 3600, cookie_secret: str = "",
                  force_secure_cookie: bool = False,
-                 verify_signature: bool = True):
+                 verify_signature: bool = True, separate_origin: bool = False):
         if not issuer:
             from golive.config import get_config
             au = get_config().auth
@@ -170,8 +170,11 @@ class OIDCAuth(AuthProvider):
         from golive.backends.auth.state_store import AuthState
         # A shared DB may host different IdPs/clients/keys without accepting
         # one another's sessions or pending login transactions.
+        scope = [self.issuer, self.client_id, hashlib.sha256(self._cookie_secret).hexdigest()]
+        if self.redirect_uri and separate_origin:
+            scope.append(self.redirect_uri)
         realm = hashlib.sha256(json.dumps(
-            [self.issuer, self.client_id, hashlib.sha256(self._cookie_secret).hexdigest()],
+            scope,
             separators=(',', ':')).encode()).hexdigest()
         db = state_dir(create=True) / 'sessions.db'
         self._sessions = AuthState(db, realm, 'session')
@@ -213,7 +216,7 @@ class OIDCAuth(AuthProvider):
     def _prune_pending(self) -> None:
         self._pending.prune()
 
-    def begin_login(self) -> str:
+    def begin_login(self, return_to="/") -> str:
         """Return the IdP authorization URL (registers state + PKCE + nonce)."""
         self._prune_pending()
         doc = self.discovery()
@@ -222,6 +225,7 @@ class OIDCAuth(AuthProvider):
         challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
         nonce = secrets.token_urlsafe(24)
         self._pending[state] = {
+            "return_to": return_to,
             "verifier": verifier,
             "nonce": nonce,
             "exp": time.time() + STATE_TTL,
@@ -303,7 +307,8 @@ class OIDCAuth(AuthProvider):
 
         sid = secrets.token_urlsafe(32)
         self._sessions[sid] = {**user, "exp": time.time() + self.session_ttl}
-        return {"sid": sid, "cookie_value": self._sign_sid(sid), "user": user}
+        return {"sid": sid, "cookie_value": self._sign_sid(sid), "user": user,
+                "return_to": pend.get("return_to", "/")}
 
     def _resolve_user(self, doc: dict, tokens: dict,
                       verified_claims: dict = None) -> dict:

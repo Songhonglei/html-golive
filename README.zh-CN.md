@@ -302,6 +302,8 @@ golive doctor            # 确认 CLI 版本与运行中服务版本一致
 
 ## 配置
 
+团队使用可参考[私有站点配置、授权与恢复](docs/private-sites.zh-CN.md)。
+
 零配置即可使用。两层配置，**环境变量永远覆盖 yaml**：
 
 ### golive.yaml（后端选型）

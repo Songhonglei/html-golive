@@ -110,6 +110,12 @@ Conditional editor saves require an `If-Match` content revision. Stale writes re
 
 ## 7. Access control
 
+For protected sites see the [team deployment and recovery guide](private-sites.zh-CN.md).
+Use `golive access <site>` to inspect a site's effective access. Run
+`golive publish --help` for new-site access options. Protected sites use local
+page storage, an OIDC provider and separate HTTPS hosts. Their server-side data
+permissions are independent of the editing roles below.
+
 Editing is limited to a site's **owner** (set at publish time) and any
 **maintainers** you add:
 

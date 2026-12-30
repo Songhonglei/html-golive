@@ -154,6 +154,20 @@ def handle(method: str, path: str, query: dict, body: bytes,
                 return _site_patch(identity, site, body, registry)
             if method == "DELETE":
                 return _site_delete(identity, site, body, registry, storage)
+        elif sub == "access" and method == "PUT":
+            if not authz.can_edit_meta(identity, site):
+                return _err(403, "Owner or administrator required")
+            payload = _parse_body(body)
+            if payload is None:
+                return _err(400, "Invalid site access")
+            from golive.core import site_access
+            try:
+                policy = site_access.change(site, payload, registry, storage, _who(identity))
+                return 200, {"access": policy}
+            except (TypeError, ValueError) as exc:
+                return _err(422, str(exc))
+            except (OSError, RuntimeError):
+                return _err(503, "Check site content and group state")
         elif sub == "transfer" and method == "POST":
             return _site_transfer(identity, site, body, registry)
         elif sub == "maintainers" and method in ("POST", "DELETE"):
@@ -205,7 +219,14 @@ def _list_sites(identity, query, registry, storage) -> tuple:
     total = len(sites)
     start = (page - 1) * size
     rows = [_site_public(s, storage) for s in sites[start:start + size]]
+    from golive.core import site_access
+    from golive.config import get_config
+    private = site_access.policies()
+    server = get_config().server
     for s, row in zip(sites[start:start + size], rows):
+        base = server.private_base if s["site_id"] in private else server.public_base
+        if server.admin_base:
+            row["access_url"] = base + "/" + (s.get("slug") or "s/" + s["site_id"])
         row["role"] = authz.site_role(identity, s)
     return 200, {"sites": rows, "total": total, "page": page, "size": size}
 
@@ -222,6 +243,11 @@ def _site_detail(identity, site, storage) -> tuple:
     except Exception:  # noqa: BLE001
         out["snapshots"] = []
     out.update(_site_records(site["site_id"]))
+    if authz.can_edit_meta(identity, site):
+        from golive.core import site_access
+        from golive.backends.registry.group_store import get_group_store
+        out["access"] = site_access.policies().get(site["site_id"])
+        out["access_groups"] = [{"id": g["id"], "name": g["name"]} for g in get_group_store().list()]
     return 200, out
 
 
@@ -322,6 +348,9 @@ def _site_delete(identity, site, body, registry, storage) -> tuple:
     ref = site.get("slug") or site["site_id"]
     if data.get("confirm") != ref:
         return _err(400, f'deletion requires body {{"confirm": "{ref}"}}')
+    from golive.core import site_access
+    if site["site_id"] in site_access.policies():
+        return _err(409, "Archive or migrate protected data before retiring this site")
     try:
         storage.delete(site["site_id"])
     except Exception:  # noqa: BLE001 — registry cleanup still proceeds

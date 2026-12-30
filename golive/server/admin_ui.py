@@ -248,6 +248,15 @@ input,select,textarea{
 input::placeholder,textarea::placeholder{
   color:var(--muted)
 }
+#d-access .access-row {display:flex;flex-wrap:wrap;gap:8px}
+#d-access .access-row > :is(input,select) {flex:1 1 120px;min-width:0;max-width:100%}
+#d-access .access-row > input {flex-basis:230px}
+@media (max-width:540px) {
+  #d-access .access-row > input {order:-1;flex-basis:100%}
+  #d-access .access-row > select {flex-basis:100px}
+}
+#d-access [hidden], #d-access[hidden] {display:none}
+#access-summary, #access-result {overflow-wrap:anywhere}
 input[type=checkbox]{
   accent-color:var(--accent);
   min-height:20px;
@@ -2152,6 +2161,29 @@ td.actions button:hover{
     <button class="primary" id="d-save" data-i18n="btn.save"></button>
   </div>
 
+  <section class="section" id="d-access" hidden>
+    <h4 data-i18n="access.title"></h4>
+    <div class="frow">
+      <label for="access-mode" data-i18n="access.mode"></label>
+      <select id="access-mode">
+        <option value="public" data-i18n="access.public"></option>
+        <option value="authenticated" data-i18n="access.authenticated"></option>
+        <option value="restricted" data-i18n="access.restricted"></option>
+      </select>
+    </div>
+    <div id="access-login-row" class="frow">
+      <label for="access-login-role" data-i18n="access.default"></label>
+      <select id="access-login-role"></select>
+    </div>
+    <div id="access-share">
+      <div id="access-rows"></div>
+      <button id="access-add" type="button" data-i18n="access.add"></button>
+    </div>
+    <p id="access-summary" class="sub"></p>
+    <button class="primary" id="access-save" type="button" data-i18n="access.save"></button>
+    <span id="access-result" role="status" aria-live="polite"></span>
+  </section>
+
   <div class="section" id="sec-maint">
     <h4>Maintainers</h4>
     <div class="tags" id="d-maints"></div>
@@ -2647,6 +2679,24 @@ en: {
   "databackend.test.ok": "Connection successful. Backend is reachable.",
   "databackend.test.ok.tables": "Visible tables: {n}",
   "databackend.test.fail": "Connection failed.",
+  "access.title": "Site access",
+  "access.mode": "Who can visit",
+  "access.public": "Public",
+  "access.authenticated": "Signed-in users",
+  "access.restricted": "Selected members",
+  "access.default": "Default permission",
+  "access.view": "View only",
+  "access.submit": "Submit only",
+  "access.edit": "View and edit",
+  "access.manage": "Manage data",
+  "access.add": "Add member or group",
+  "access.email": "Member email",
+  "access.save": "Save access",
+  "access.confirm": "Make this site and its bound data public?",
+  "access.models": "Models",
+  "access.remove": "Remove",
+  "access.invalid": "Check each member or group and remove duplicates.",
+  "access.legacy": "Legacy setting pending confirmation",
   "security.title": "Security scan",
   "security.degraded": "The security management API requires golive 0.8.0 or newer. Update and restart to use this page.",
   "security.layers": "Scan layers",
@@ -3093,6 +3143,24 @@ zh: {
   "databackend.test.ok": "连接成功。后端可达。",
   "databackend.test.ok.tables": "可见表：{n} 个",
   "databackend.test.fail": "连接失败。",
+  "access.title": "站点访问",
+  "access.mode": "访问范围",
+  "access.public": "公开",
+  "access.authenticated": "登录后可访问",
+  "access.restricted": "指定成员",
+  "access.default": "默认权限",
+  "access.view": "仅查看",
+  "access.submit": "仅提交",
+  "access.edit": "查看和编辑",
+  "access.manage": "管理数据",
+  "access.add": "添加成员或组",
+  "access.email": "成员邮箱",
+  "access.save": "保存访问权限",
+  "access.confirm": "确认公开此站点和绑定的数据？",
+  "access.models": "数据模型",
+  "access.remove": "移除",
+  "access.invalid": "请检查成员和组，去掉重复项。",
+  "access.legacy": "历史设置待确认",
   "security.title": "安全扫描",
   "security.degraded": "安全管理接口需要 golive 0.8.0 及以上版本。升级并重启后可用。",
   "security.layers": "扫描层级",
@@ -3575,7 +3643,7 @@ function loadSites(){
       var tr = document.createElement("tr");
       tr.innerHTML =
         '<td><div class="site-name"><span class="site-monogram" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"/></svg></span><div><strong>' + esc(s.name || t("sites.unnamed")) + '</strong><small>' + esc((s.site_id || "").slice(0,8)) + '</small></div></div></td>' +
-        "<td>" + (s.slug ?  '<a class="site-url" href="/' + esc(s.slug) +
+        "<td>" + (s.slug ?  '<a class="site-url" href="' + esc(s.access_url || ("/" + s.slug)) +
                   '" target="_blank" rel="noopener">' + esc(s.slug) +
                   "</a>" : '<span class="badge">' + esc(t("sites.noslug")) +
                   "</span>") + "</td>" +
@@ -3642,6 +3710,7 @@ function openDrawer(ref){
     $("sec-maint").style.display = canMeta ? "" : "none";
     $("sec-transfer").style.display = canMeta ? "" : "none";
     $("sec-delete").style.display = canMeta ? "" : "none";
+    renderAccess(s, canMeta);
     renderMaints(s.maintainers || []);
     renderManifest(s.manifest, s.policy);
     renderScans(s.scans || []);
@@ -3676,6 +3745,106 @@ $("d-save").addEventListener("click", function(){
     loadSites();
   }).catch(function(e){ toast(e.message, true); });
 });
+
+function roleOptions(select, role) {
+  select.replaceChildren();
+  ["view", "submit", "edit", "manage"].forEach(function(key) {
+    select.add(new Option(t("access." + key), key));
+  });
+  select.value = role || "view";
+}
+
+function accessRow(groupId, email, role) {
+  var row = document.createElement("div");
+  row.className = "frow access-row";
+  var target = document.createElement("select");
+  target.setAttribute("aria-label", t("access.add"));
+  target.add(new Option(t("access.email"), ""));
+  (state.current.access_groups || []).forEach(function(g) {
+    target.add(new Option(g.name, g.id));
+  });
+  if (groupId && !Array.from(target.options).some(function(opt){ return opt.value === groupId; })) {
+    target.add(new Option(groupId, groupId));
+  }
+  target.value = groupId || "";
+  var input = document.createElement("input");
+  input.type = "email";
+  input.placeholder = t("access.email");
+  input.setAttribute("aria-label", input.placeholder);
+  input.value = email || "";
+  target.onchange = function(){ input.style.display = target.value ? "none" : ""; };
+  target.onchange();
+  var roles = document.createElement("select");
+  roles.setAttribute("aria-label", t("access.default"));
+  roleOptions(roles, role);
+  var remove = document.createElement("button");
+  remove.textContent = t("access.remove");
+  remove.onclick = function(){ row.remove(); };
+  row.append(target, input, roles, remove);
+  $("access-rows").append(row);
+}
+
+function accessMode() {
+  var mode = $("access-mode").value;
+  $("access-login-row").style.display = mode === "authenticated" ? "" : "none";
+  $("access-share").hidden = mode === "public";
+}
+function renderAccess(site, canMeta) {
+  $("d-access").hidden = !canMeta;
+  if (!canMeta) return;
+  var policy = site.access || {};
+  $("access-result").textContent = "";
+  $("access-mode").value = policy.visibility || "public";
+  roleOptions($("access-login-role"), policy.role);
+  $("access-rows").replaceChildren();
+  Object.entries(policy.members || {}).forEach(function(pair){ accessRow("", pair[0], pair[1]); });
+  Object.entries(policy.groups || {}).forEach(function(pair){ accessRow(pair[0], "", pair[1]); });
+  var models = policy.models || (site.manifest || {}).data_models || [];
+  $("access-summary").textContent = (models.length ? t("access.models") + " · " + models.join(", ") : "");
+  if (!site.access && site.policy && site.policy.visibility !== "public") {
+    $("access-result").textContent = t("access.legacy");
+  }
+  accessMode();
+}
+$("access-mode").onchange = accessMode;
+$("access-add").onclick = function(){ accessRow(); };
+$("access-save").onclick = function() {
+  var site = state.current;
+  var data = {visibility: $("access-mode").value, role: $("access-login-role").value,
+              groups: {}, members: {}, previous: site.access || null};
+  if (data.visibility === "public" && site.access) {
+    if (!confirm(t("access.confirm") + " " + (site.slug || site.site_id) +
+                 " " + site.access.models.join(", "))) return;
+    data.confirm_public = site.site_id;
+  }
+  if (data.visibility !== "public") {
+    for (var row of $("access-rows").children) {
+      var group = row.children[0].value;
+      var email = row.children[1];
+      var key = group || email.value.trim().toLowerCase();
+      var grants = group ? data.groups : data.members;
+      if (!key || (!group && !email.checkValidity()) || grants[key]) {
+        $("access-result").textContent = t("access.invalid");
+        return;
+      }
+      grants[key] = row.children[2].value;
+    }
+  }
+  var btn = $("access-save");
+  btn.disabled = true;
+  $("access-result").textContent = "…";
+  api("PUT", "/api/admin/sites/" + encodeURIComponent(site.site_id) + "/access", data)
+    .then(function(d) {
+      site.access = d.access.visibility === "public" ? null : d.access;
+      if (state.current === site) {
+        renderAccess(site, true);
+        $("access-result").textContent = t("msg.saved");
+      }
+      loadSites();
+    }).catch(function(e) {
+      if (state.current === site) $("access-result").textContent = e.message;
+    }).finally(function(){ btn.disabled = false; });
+};
 
 function renderMaints(list){
   var box = $("d-maints");

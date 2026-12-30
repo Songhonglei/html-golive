@@ -99,7 +99,8 @@ def _store(cfg=None):
 
 
 def handle(method: str, path: str, query: dict, body: bytes,
-           headers: Optional[dict] = None, cfg=None) -> tuple:
+           headers: Optional[dict] = None, cfg=None, *, allowed_models=None,
+           protected_models=None) -> tuple:
     """Route an /api/data/* request. Returns (status, payload, headers)."""
     if cfg is None:
         from golive.config import get_config
@@ -132,6 +133,13 @@ def handle(method: str, path: str, query: dict, body: bytes,
         return _err(400, ferr)
 
     prefer = _prefer(headers)
+    from golive.core.site_access import apply_scope
+    try:
+        apply_scope(filters, method, body, allowed_models, protected_models)
+    except PermissionError:
+        return _err(403, "Model outside site permissions")
+    except ValueError:
+        return _err(400, "Invalid data request")
     try:
         if method == "GET":
             return _select(store, query, filters, prefer)

@@ -125,3 +125,35 @@ golive status OPERATION_ID --json
   write_state=unknown, query the operation ID. A pending operation has no
   confirmed result yet. Inspect the target and any incomplete publication
   marker before retrying. Keep the instance journal in registry.db.
+
+## Recover a publication after the CLI exits without output
+
+On the trusted publishing host, choose a fresh non-secret request ID for each
+logical publication. Save it in the caller's job record **before** starting.
+Use 1–96 ASCII letters, digits, dots, underscores or hyphens, starting with
+a letter or digit. A UUID works. The key belongs to the current GOLIVE_HOME.
+
+```sh
+request_id="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+printf '%s\n' "$request_id" > publish-request.txt
+golive publish report.html --update report --request-id "$request_id" --json
+# After reconnecting, use the saved ID without needing the CLI's output.
+golive status --request-id "$(cat publish-request.txt)" --json
+```
+
+- A committed operation returns its original receipt. Repeating the identical
+  command with the same key returns that receipt without publishing again.
+  A later change may have superseded that version. Verify the live page separately.
+- If the original process exited before the manifest transaction, status can
+  restore the verified prior page using its matching snapshot and report
+  `interrupted_before_commit`. Retry with the **same** ID and unchanged input.
+- A committed operation interrupted before activation can finish only after
+  the operation marker, manifest version, HTML digest and access checks match.
+  If the result stays `unknown`, preserve the marker and inspect the site and
+  backup. Do not invent another ID to force a retry.
+- Changing the source path, content, target or publication options under
+  the same ID yields `request_conflict`. For a corrected, explicitly new
+  publication use a new ID. Dry runs do not reserve IDs. Keep using
+  `--linked` or `--expect` for protection against competing writers.
+- Without a caller ID the original `golive status OPERATION_ID` contract
+  remains available. A slug alone does not identify one particular update.

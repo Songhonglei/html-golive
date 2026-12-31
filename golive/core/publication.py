@@ -83,8 +83,8 @@ def lookup_operation(op_id):
         return json.loads(row[0])
 
 
-def begin(operation, **fields):
-    item = dict(ok=False, operation=operation, operation_id=uuid.uuid4().hex,
+def begin(operation, *, operation_id=None, **fields):
+    item = dict(ok=False, operation=operation, operation_id=operation_id or uuid.uuid4().hex,
                 status="pending", write_state="unknown", code="reconcile", **fields)
     with journal() as db:
         db.execute("INSERT INTO publication_operations VALUES (?,?)",
@@ -153,9 +153,13 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
             finish(db, result)
         save(db, result)
 
+    def remember_snapshot(snapshot):
+        checkpoint(item, "write", rollback_snapshot=snapshot.stem)
+
     try:
         storage._commit(html, sid, not creating, source_type, record=record,
-                        operation_id=item["operation_id"])
+                        operation_id=item["operation_id"],
+                        snapshot_ready=remember_snapshot if item.get("request_id") else None)
     except ManifestRollback as exc:
         # Still holding the writer lock. Verify both sides of the rollback.
         path = storage.site_path(sid)

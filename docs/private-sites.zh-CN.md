@@ -66,3 +66,23 @@ golive publish updated.html --update ledger
 - 预检检查配置和输入。发布、保存和回退还会检查最终内容。模型不兼容时先恢复兼容版本。若出现未完成发布，核对备份、实际 HTML 和模型，使用已确认的源文件及明确模型重新发布。
 - 备份时先暂停写入。受保护实例使用完整导出，另行妥善备份控制状态、站点目录、配置和身份源。恢复到空实例时先恢复团队组和配置，按原 ID 核验，导入后回读站点、记录及权限。组无法对应时导入会停止。旧版本无法执行私有访问策略，降级前先切断外部流量。
 - 保护策略位于 `GOLIVE_HOME/site-access`，与本地保护标记配套。恢复整个目录及标记，不要单独移除权限文件。策略有冲突时暂时关闭访问，使用一致备份恢复。暂不支持跨主机共享权限状态。
+
+## 自动化发布失败时
+
+首次发布前为每次操作生成并持久化一个唯一的非敏感请求 ID。使用
+`golive publish FILE --update SITE --request-id ID --json` 提交。
+即使终端没有输出，也可用 `golive status --request-id ID --json` 对账。
+同一请求重试复用该 ID 和原始输入，新的发布才使用新 ID。
+若返回 `unknown`，保留现场并检查清单、文件和备份。详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。
+
+预检和正式发布的 JSON 中可读取 `code`、`stage` 和 `next_step`。
+有操作 ID 时，按操作 ID 查询也能取得原失败原因。
+
+| 错误码 | 解决方式 |
+| --- | --- |
+| verified_oidc_required | 启用 OIDC，配置 issuer、client_id 及签名验证。 |
+| private_origins_required / oidc_callback_required | 为不同用途配置独立 HTTPS 主机，核对管理回调和身份提供方登记。 |
+| data_proxy_required | 使用内置数据代理，迁移浏览器直连数据及调用代码。 |
+| local_storage_required | 迁移到本地 HTML 存储，再启用私有访问。 |
+| model_conflict | 更新时保留原模型，新建时使用未占用的独立模型。 |
+| access_unavailable | 从同一备份恢复权限库和保护标记，核对授权后再操作。 |

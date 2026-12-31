@@ -18,6 +18,16 @@ ROLES = {"view": {"GET"}, "submit": {"POST"}, "edit": {"GET", "POST", "PATCH"},
 SCOPES = ("public", "authenticated", "restricted")
 
 
+class SetupError(ValueError):
+    """Publish diagnostics are fixed strings, never raw configuration values."""
+
+    def __init__(self, code, stage, hint):
+        super().__init__(hint)
+        self.code = code
+        self.stage = stage
+        self.next_step = hint
+
+
 class ModelConflict(ValueError):
     """The proposed bindings cannot be activated under the site policy."""
 
@@ -35,6 +45,16 @@ class AccessUnavailable(RuntimeError):
     """A missing control store cannot grant public access."""
 
 
+def diagnostic(error):
+    if isinstance(error, AccessUnavailable):
+        return dict(code="access_unavailable", stage="access", next_step=ACCESS_RECOVERY)
+    if isinstance(error, ModelConflict):
+        return dict(code="model_conflict", stage="bindings",
+                    next_step="Keep the site's existing model bindings. For a new private site, "
+                              "choose unused models or migrate the shared data first.")
+    return dict(code=error.code, stage=error.stage, next_step=error.next_step)
+
+
 def origins(cfg):
     result = {"public": cfg.server.public_base, "private": cfg.server.private_base,
               "admin": cfg.server.admin_base}
@@ -43,21 +63,40 @@ def origins(cfg):
     return result
 
 
-def validate_config(cfg):
+def require_local(cfg):
     if cfg.storage.backend != "local":
-        raise ValueError("Private sites require local page storage")
+        raise SetupError("local_storage_required", "storage",
+                         "Set storage.backend to local and migrate the HTML before retrying.")
+
+
+def require_proxy(cfg):
+    from golive.backends.factory import is_server_proxied_data
+    if not is_server_proxied_data(cfg) or cfg.data.api_base not in ("", "/api/data"):
+        raise SetupError("data_proxy_required", "data",
+                         "Use the built-in SQLite, PostgreSQL or MySQL proxy. Set data.backend "
+                         "to sqlite, postgres or mysql and data.api_base to /api/data.")
+
+
+def validate_config(cfg):
+    require_local(cfg)
     if (cfg.auth.provider != "oidc" or not cfg.auth.oidc_verify_signature
             or not cfg.auth.oidc_issuer or not cfg.auth.oidc_client_id):
-        raise ValueError("Configure verified OIDC before enabling private access")
+        raise SetupError("verified_oidc_required", "identity",
+                         "Configure verified OIDC with auth.provider=oidc, auth.oidc.issuer, "
+                         "client_id and verify_signature=true.")
     hosts = set()
     for url in origins(cfg).values():
         parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username is not None
                 or parts.path or parts.query or parts.fragment or parts.hostname in hosts):
-            raise ValueError("Set distinct HTTPS hosts for public_base, private_base, admin_base and any preview_base")
+            raise SetupError("private_origins_required", "origins",
+                             "Set distinct HTTPS hosts for public_base, private_base, admin_base "
+                             "and any preview_base.")
         hosts.add(parts.hostname)
     if cfg.auth.oidc_redirect_uri != cfg.server.admin_base + "/auth/callback":
-        raise ValueError("Set the admin redirect URI and register both OIDC callbacks")
+        raise SetupError("oidc_callback_required", "identity",
+                         "Set auth.oidc.redirect_uri to admin_base/auth/callback and register "
+                         "the callbacks for each protected host.")
 
 
 class _Resources(HTMLParser):
@@ -74,11 +113,11 @@ class _Resources(HTMLParser):
 def check_private_html(html, cfg):
     validate_config(cfg)
     if supabase_api.detect_usage(html) or SUPABASE_SCRIPT_ID in html:
-        raise ValueError("Direct data access is unsupported on private sites")
+        raise SetupError("data_proxy_required", "data",
+                         "Direct data access is unsupported on private sites. Migrate to "
+                         "TemplateAPI and the built-in SQLite, PostgreSQL or MySQL proxy.")
     if template_api.model_codes(html) or template_api.detect_usage(html):
-        from golive.backends.factory import is_server_proxied_data
-        if not is_server_proxied_data(cfg) or cfg.data.api_base not in ("", "/api/data"):
-            raise ValueError("Use the built-in SQLite, PostgreSQL or MySQL proxy")
+        require_proxy(cfg)
     parser = _Resources()
     parser.feed(html)
     parser.close()

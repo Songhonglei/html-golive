@@ -1495,16 +1495,6 @@ td.actions button:hover{
   .table-scroll table{
     min-width:680px
   }
-  #view-sites .table-scroll table{min-width:0;table-layout:fixed}
-  #view-sites tr > :is(th,td):not([colspan]):not(:first-child):not(.scope):not(:last-child){display:none}
-  #view-sites tr > :is(th,td){padding:12px 8px;white-space:normal;overflow-wrap:anywhere}
-  #view-sites tr > .scope{width:30%}
-  #view-sites tr > :last-child:not([colspan]){width:74px;text-align:right}
-  #view-sites .site-name{min-width:0}
-  #view-sites .site-name > div{min-width:0}
-  #view-sites .site-monogram{display:none}
-  #view-sites td.actions button{margin:0;padding:4px 7px}
-  #view-sites .list-panel .toolbar{flex-wrap:wrap}
   .list-panel .pager{
     padding:12px 16px
   }
@@ -1561,6 +1551,33 @@ td.actions button:hover{
   }
   .cards{
     grid-template-columns:repeat(2,1fr)
+  }
+}
+/* The navigation rail changes the usable width independently of the viewport. */
+#view-sites .list-panel{container:site-list / inline-size}
+#view-sites .site-name > div{min-width:0;overflow-wrap:anywhere}
+#view-sites .site-name{max-width:240px}
+#view-sites td{overflow-wrap:anywhere}
+#view-sites .site-url{white-space:normal}
+@container site-list (max-width:850px){
+  #view-sites .table-scroll table{min-width:0;table-layout:fixed}
+  #view-sites tr > :is(th,td):not([colspan]):not(:first-child):not(.scope):not(:last-child){display:none}
+  #view-sites tr > :is(th,td){padding:12px 8px;white-space:normal;overflow-wrap:anywhere}
+  #view-sites tr > .scope{width:30%}
+  #view-sites tr > :last-child:not([colspan]){width:74px;text-align:right}
+  #view-sites .site-name{min-width:0}
+  #view-sites .site-name > div{min-width:0}
+  #view-sites .site-monogram{display:none}
+  #view-sites td.actions button{margin:0;padding:4px 7px}
+  #view-sites .list-panel .toolbar{flex-wrap:wrap}
+}
+@supports not (container-type:inline-size){
+  @media(max-width:1150px){
+    #view-sites .table-scroll table{min-width:0;table-layout:fixed}
+    #view-sites tr > :is(th,td):not([colspan]):not(:first-child):not(.scope):not(:last-child){display:none}
+    #view-sites .site-name{min-width:0}
+    #view-sites .site-monogram{display:none}
+    #view-sites :is(th,td){padding:10px 6px;white-space:normal}
   }
 }
 @media(max-width:480px){

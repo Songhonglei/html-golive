@@ -142,19 +142,18 @@ def inspect_source(args, report):
     if scope != "public":
         if not target and not args.owner:
             return "owner_required"
-        try:
-            site_access.validate_config(cfg)
-        except ValueError:
-            return "private_setup_required"
-    if slug:
-        if not check_format(slug)[0] or check_reserved(slug)[0]:
-            return "invalid_slug"
-        occupied = lookup(slug, cfg, by_slug=True, checks=checks)
-        if occupied and occupied["site_id"] != target.get("site_id"):
-            return "slug_taken"
+        site_access.validate_config(cfg)
+        if args.data_model:
+            site_access.require_proxy(cfg)
+    if slug and (not check_format(slug)[0] or check_reserved(slug)[0]):
+        return "invalid_slug"
     html = _load_source_html(args.source, args.entry, allow_upload=False)
     if scope != "public":
         site_access.check_private_html(html, cfg)
+    if slug:
+        occupied = lookup(slug, cfg, by_slug=True, checks=checks)
+        if occupied and occupied["site_id"] != target.get("site_id"):
+            return "slug_taken"
     if args.style:
         from golive.core.css_style_enhancer import STYLE_MAP, inject_css, load_css
         if args.style not in STYLE_MAP:
@@ -202,13 +201,15 @@ def preflight(args):
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             code = inspect_source(args, report)
-    except site_access.AccessUnavailable:
-        code = "access_unavailable"
-        report.update(stage="access", next_step=site_access.ACCESS_RECOVERY)
+    except (site_access.AccessUnavailable, site_access.SetupError) as exc:
+        report.update(site_access.diagnostic(exc))
+        code = report["code"]
     except (ValueError, SystemExit, OSError):
         code = "backend_unavailable" if report["checks"]["connection"] == "failed" else "invalid_source_or_settings"
     except Exception:
         code = "backend_unavailable"
+    if code == "model_conflict":
+        report.update(site_access.diagnostic(site_access.ModelConflict()))
     report.update(ok=code == "ok", code=code, status="ready" if code == "ok" else "blocked")
     if args.json:
         print(json.dumps(report, ensure_ascii=False))

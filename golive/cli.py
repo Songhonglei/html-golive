@@ -143,7 +143,7 @@ def _record_scan(html: str, scan, site_id: str = "") -> None:
 
 
 def cmd_publish(args) -> int:
-    if (getattr(args, "json", False) or getattr(args, "linked", False)
+    if (getattr(args, "request_id", None) is not None or getattr(args, "json", False) or getattr(args, "linked", False)
             or getattr(args, "expect", None) is not None or getattr(args, "dry_run", False)):
         from golive.core.agent import run
         return run(args)
@@ -175,10 +175,14 @@ def _publish_site(args) -> int:
     private = policy is not None or access in ("authenticated", "restricted")
     if private:
         site_access.validate_config(get_config())
+        if args.data_model:
+            site_access.require_proxy(get_config())
         if not args.update and not args.owner:
             print("Set --owner for a new private site.", file=sys.stderr)
             return 1
-    html = _load_source_html(args.source, args.entry, allow_upload=not private)
+    html = getattr(args, "request_html", None)
+    if html is None:
+        html = _load_source_html(args.source, args.entry, allow_upload=not private)
     if private:
         site_access.check_private_html(html, get_config())
     if isinstance(storage, LocalStorage):
@@ -266,6 +270,9 @@ def _publish_site(args) -> int:
                 print(f"❌ {msg}", file=sys.stderr)
                 return 1
         name = args.name or _title_of(html) or Path(args.source).stem
+        if getattr(args, "request_id", None):
+            from golive.core.publication import checkpoint
+            checkpoint(args.operation, "register")
         site = registry.create(name=name, slug=args.slug, owner=args.owner)
         if enable_editor:
             html = _apply_editor_layer(html, site, registry, enable_now=True)
@@ -2657,6 +2664,7 @@ def main(argv=None) -> int:
     p.add_argument("--data-role", choices=ROLES, default="view", help="Signed-in data role")
     p.add_argument("--dry-run", action="store_true", help="Check publication without writing or calling AI")
     p.add_argument("--json", action="store_true", help="Return one preflight or publication receipt")
+    p.add_argument("--request-id", help="Stable caller ID for lookup and safe retries of the same publication")
     p.add_argument("--linked", action="store_true", help="Update the project site at its last synced version")
     p.add_argument("--project", default=".", help="Project directory containing .golive.json")
     p.add_argument("--expect", help="Require the baseline from preflight when updating")

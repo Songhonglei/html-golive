@@ -83,7 +83,8 @@ class LocalStorage:
             site_access.check_write(site_id, html, site_access.policies())
             return self._commit(html, site_id, backup_previous, source_type)
 
-    def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id=""):
+    def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id="",
+                snapshot_ready=None):
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -108,6 +109,8 @@ class LocalStorage:
         try:
             if backup_previous and previous is not None:
                 snapshot = self._snapshot(site_id, previous, prune=False)
+                if snapshot_ready is not None:
+                    snapshot_ready(snapshot)
             self._replace(html, site_id, False)
             try:
                 store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,

@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from io import StringIO
+from pathlib import Path
+import hashlib
+import tempfile
 import json
 import subprocess
 import unittest
 from unittest.mock import patch
 
 from check_acceptance import check as check_acceptance
-from mysql_image import platform_digest, record
+from mysql_image import offline_record, platform_digest, record
 from retry_capacity import MAC_JOB, retry
 from scope import full
 
@@ -32,15 +35,69 @@ class Acceptance(unittest.TestCase):
             platform_digest(index, root, "linux", "amd64")
 
     def test_image_lookup_uses_immutable_reference(self):
-        ref = "mysql@sha256:" + "1" * 64
-        info = {"Os": "linux", "Architecture": "amd64", "Id": "local",
-                "RepoDigests": [ref], "Config": {"Env": ["not-for-export"]}}
-        with patch("mysql_image.subprocess.check_output", side_effect=[
-                json.dumps([info]), '{"config": {}, "layers": []}']) as inspect:
-            result = record("mysql:8.4.13")
-        self.assertEqual(inspect.call_args.args[0][-1], ref)
-        self.assertEqual(result["platform"], "linux/amd64")
-        self.assertNotIn("Config", result)
+        config = "sha256:" + "2"*64
+        raw = json.dumps({"schemaVersion": 2, "config": {"digest": config}, "layers": []}).encode()
+        digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+        ref = "mysql@" + digest
+        info = {"Os": "linux", "Architecture": "amd64", "Id": config,
+                "RepoDigests": ["mirror/mysql@" + config, ref], "Config": {"Env": ["private"]}}
+        for refs in (info["RepoDigests"], info["RepoDigests"][::-1]):
+            with patch("mysql_image.subprocess.check_output", side_effect=[
+                    json.dumps([dict(info, RepoDigests=refs)]), raw + b"\n"]) as inspect:
+                result = record("mysql:8.4.13")
+            self.assertEqual(inspect.call_args.args[0][-1], ref)
+            self.assertEqual(result["platform"], "linux/amd64")
+            self.assertNotIn("Config", result)
+
+    def test_ambiguous_refs_need_a_pull_receipt(self):
+        raw = b'{"schemaVersion":2,"config":{"digest":"sha256:' + b"1"*64 + b'"},"layers":[]}'
+        digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+        info = {"Os": "linux", "Architecture": "amd64", "Id": "sha256:" + "1"*64,
+                "RepoDigests": ["mysql@sha256:" + "3"*64, "mysql@" + digest]}
+        with patch("mysql_image.subprocess.check_output", return_value=json.dumps([info])) as inspect:
+            with self.assertRaises(ValueError):
+                record("mysql:8.4.13")
+            self.assertEqual(inspect.call_count, 1)
+        for local_id in (info["Id"], "sha256:" + "4"*64):
+            with patch("mysql_image.subprocess.check_output", side_effect=[
+                    json.dumps([dict(info, Id=local_id)]), raw]):
+                if local_id == info["Id"]:
+                    self.assertEqual(record("mysql:8.4.13", digest)["repository_digest"], digest)
+                else:
+                    with self.assertRaises(ValueError):
+                        record("mysql:8.4.13", digest)
+
+    def test_offline_verifies_index_platform_config_and_every_layer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def store(raw):
+                digest = hashlib.sha256(raw).hexdigest()
+                (root / digest).write_bytes(raw)
+                return {"digest": "sha256:" + digest, "size": len(raw)}
+
+            def blob(descriptor):
+                return root / descriptor["digest"].split(":")[1]
+
+            config = store(b'{"os":"linux","architecture":"amd64"}')
+            layers = [store(b"layer-1"), store(b"layer-2")]
+            manifest = store(json.dumps(dict(schemaVersion=2, config=config, layers=layers)).encode())
+            entry = dict(manifest, platform={"os": "linux", "architecture": "amd64"})
+            index = store(json.dumps(dict(schemaVersion=2, manifests=[entry])).encode())
+            args = ("mysql:8.4.13", "linux/amd64", index["digest"], blob(index), blob(manifest), root)
+            with patch("mysql_image.subprocess.check_output", side_effect=AssertionError):
+                result = offline_record(*args)
+                self.assertEqual(result["verified_layer_digests"], [d["digest"] for d in layers])
+                for item in [index, manifest, config, *layers]:
+                    path = blob(item)
+                    original = path.read_bytes()
+                    path.write_bytes(b"!" + original[1:])
+                    with self.assertRaises(ValueError):
+                        offline_record(*args)
+                    path.write_bytes(original)
+                blob(layers[-1]).unlink()
+                with self.assertRaises(ValueError):
+                    offline_record(*args)
 
     def test_no_incomplete_junit_acceptance(self):
         for suite, modules in [("environment", [("sandbox_environment", 11), ("proxy_tls_environment", 1)]),

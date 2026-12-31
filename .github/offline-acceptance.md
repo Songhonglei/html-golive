@@ -21,8 +21,10 @@ from a tag or reuse an older run's digest without checking.
 ```bash
 set -eu
 umask 077
-docker pull --platform linux/amd64 mysql:8.4.13
-python3 .github/scripts/mysql_image.py mysql:8.4.13 > mysql-image.json
+docker pull --platform linux/amd64 mysql:8.4.13 > mysql-pull.log
+digest=$(awk '/^Digest: sha256:[0-9a-f]+$/ { print $2 }' mysql-pull.log)
+test -n "$digest"
+python3 .github/scripts/mysql_image.py mysql:8.4.13 --pull-digest "$digest" > mysql-image.json
 ```
 
 Verify the platform and manifest against the trusted record. If the tag
@@ -51,6 +53,33 @@ Check the OS and architecture. If the target uses a different image
 store, verify the imported configuration and layers against the saved
 platform manifest instead of assuming local IDs match. Check the running
 sandbox's SQL version. Keep only sanitized image metadata as evidence.
+
+## Verify original blobs without network access
+
+An imported archive can have a different local ID and repository digests.
+For a disconnected host, retain the original registry index, its platform
+manifest and the original, compressed OCI blobs from the trusted download.
+A Docker save archive alone may not contain these exact bytes.
+
+Obtain the expected index digest independently for the chosen tag and
+platform. Set `TRUSTED_INDEX` to that full `sha256:...` value. The blob
+directory must contain the configuration and each layer as a regular file
+named by the 64 hexadecimal digits of its digest.
+
+```bash
+python3 .github/scripts/mysql_image.py mysql:8.4.13 \
+  --platform linux/amd64 --expected-index "$TRUSTED_INDEX" \
+  --index index.json --manifest platform-manifest.json \
+  --blobs blobs/sha256 > mysql-image.tmp
+mv mysql-image.tmp mysql-image.json
+```
+
+With `set -e`, a mismatch stops the command sequence before the rename.
+The `offline-oci` result proves the supplied bytes match the trusted index.
+Verify the local import and SQL version separately. The `online-pull` path
+uses the receipt from the current pull and resolves the immutable index and
+platform digests. A timeout leaves the registry result unknown. The CI job
+records a warning and retains the test results when metadata is unavailable.
 
 ## Prepare the dependency cache
 

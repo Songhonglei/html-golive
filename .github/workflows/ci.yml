@@ -332,7 +332,13 @@ jobs:
         run: pip install -e '.[dev,mysql]'
       - name: Pull fixed MySQL sandbox image
         id: sandbox_image
-        run: docker pull mysql:8.4.13
+        shell: bash
+        run: |
+          docker pull mysql:8.4.13 | tee "$RUNNER_TEMP/mysql-pull.log"
+          digest=$(awk '/^Digest: sha256:[0-9a-f]+$/ { print $2 }' "$RUNNER_TEMP/mysql-pull.log")
+          if [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
       - name: Docker ownership, lifecycle, TLS and proxy acceptance
         env:
           GOLIVE_TEST_DOCKER: "1"
@@ -343,8 +349,11 @@ jobs:
           python3 .github/scripts/check_acceptance.py environment environment-results.xml
       - name: Record MySQL platform digest for offline reproduction
         if: ${{ !cancelled() && steps.sandbox_image.outcome == 'success' }}
+        env:
+          PULL_DIGEST: ${{ steps.sandbox_image.outputs.digest }}
         run: |
-          if python3 .github/scripts/mysql_image.py mysql:8.4.13 > "$RUNNER_TEMP/mysql-image.json"; then
+          if [[ -n "$PULL_DIGEST" ]] && python3 .github/scripts/mysql_image.py mysql:8.4.13 \
+              --pull-digest "$PULL_DIGEST" > "$RUNNER_TEMP/mysql-image.json"; then
             cp "$RUNNER_TEMP/mysql-image.json" mysql-image.json
             cat mysql-image.json
           else

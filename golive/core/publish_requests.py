@@ -64,12 +64,87 @@ def _uncommitted(item):
                        next_step="Retry the same command with the same --request-id.")
 
 
-def _resolve_pending(item):
+def _resolve_creation(item, retry=None):
+    """Only the original caller may commit an intact, unused private enrollment."""
+    from golive.backends.factory import get_registry
+    from golive.core.preflight import _has_rows
+    from golive.security.scanner import scan_html
+
+    sid = item.get("site_id", "")
+    valid_id = isinstance(sid, str) and re.fullmatch("[a-zA-Z0-9_-]+", sid)
+    target = sid if valid_id else "SITE"
+    pending = pub.uncertain(item, queried=True)
+    pending["next_step"] = (
+        f"Keep .publishing and the private grants. Run golive doctor --site {target} --json "
+        f"and golive access {target}. Verify the initial owner, slug, HTML, model bindings "
+        "and data against the original request and backup. Do not delete or republish the site.")
+    cfg = get_config()
+    if (not item.get("creation_proof") or not valid_id or cfg.storage.backend != "local"
+            or item.get("stage") != "write" or item.get("operation") != "publish"
+            or item.get("previous_version") is not None or item.get("previous_sha256") is not None):
+        return pending
+    storage = LocalStorage()
+    try:
+        with storage._write_lock(sid), site_access.guard(exclusive=True):
+            path = storage.site_path(sid)
+            marker = path.with_name(".publishing")
+            if (operation_id(item["request_id"]) != item["operation_id"]
+                    or path.is_symlink() or path.parent.is_symlink() or marker.is_symlink()
+                    or marker.read_bytes() != item["operation_id"].encode("ascii")
+                    or any((peek_home() / "backups" / sid).glob("*.html"))
+                    or not (peek_home() / ".protected").is_file()):
+                return pending
+            html = path.read_bytes().decode("utf-8")
+            current = site_access.policies()
+            policy = current.get(sid)
+            registry = get_registry()
+            site = registry.get(sid)
+            if (not site or not policy or (site.get("slug") or "") != item["slug"]
+                    or pub.digest(html) != item["proposed_sha256"]
+                    or pub.creation_proof(item, site, html, policy) != item["creation_proof"]):
+                return pending
+            with pub.journal() as db:
+                if (db.execute("SELECT 1 FROM site_manifests WHERE site_id=?", (sid,)).fetchone()
+                        or db.execute("SELECT 1 FROM site_model_bindings WHERE site_id=?", (sid,)).fetchone()
+                        or db.execute("SELECT 1 FROM publication_operations WHERE id<>? "
+                                      "AND json_extract(result,'$.site_id')=? "
+                                      "AND json_extract(result,'$.status')!='blocked'",
+                                      (item["operation_id"], sid)).fetchone()):
+                    return pending
+            site_access.check_write(sid, html, current)
+            models = policy["models"]
+            site_access.check_ownership(sid, models, registry, storage, current)
+            if models and _has_rows(cfg, models, None, require_table=True):
+                pending["next_step"] = (
+                    "The initial model already contains records. Preserve the records, private "
+                    "grants and .publishing marker. Inspect data ownership before recovery.")
+                return pending
+            if retry is None:
+                return _uncommitted(item)
+            from golive.cli import _record_scan, _remember_watermark_choice, _source_type_of
+            scan = scan_html(html)
+            if scan.blocked:
+                return pending
+            result = pub.commit(storage, site, html, policy, item, _source_type_of(retry.source),
+                                creating=True, port=retry.port, resume=True)
+            _record_scan(html, scan, sid)
+            _remember_watermark_choice(sid, retry)
+            return result
+    except Exception:
+        # SQL drivers and storage backends have different exception hierarchies.
+        # Never guess a failed commit or disclose driver messages.
+        return pending
+
+
+def _resolve_pending(item, retry=None):
     # A caller already holds the request lock. No writer for this key is active.
+    sid = item.get("site_id")
+    if (item["stage"] == "register" or item.get("creation_proof")
+            or (item["stage"] == "write" and not item.get("previous_sha256"))):
+        return _resolve_creation(item, retry)
     if item["stage"] in ("resolve", "access", "prepare"):
         return _uncommitted(item)
-    sid = item.get("site_id")
-    if (not sid or item["stage"] != "write" or not item.get("previous_sha256")
+    if (not sid or item["stage"] != "write"
             or get_config().storage.backend != "local"):
         return pub.uncertain(item, queried=True)
     storage = LocalStorage()
@@ -132,7 +207,7 @@ def claim(args):
         raise pub.Blocked("request_conflict", next_step="Use the original inputs or choose a new request ID.")
     if item["status"] != "pending":
         return None, pub.status(op_id)
-    state = _resolve_pending(item)
+    state = _resolve_pending(item, retry=args)
     if state["write_state"] != "not_committed":
         return None, state
     if item.get("site_id"):

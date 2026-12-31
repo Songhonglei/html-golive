@@ -69,11 +69,21 @@ golive publish updated.html --update ledger
 
 ## 自动化发布失败时
 
-首次发布前为每次操作生成并持久化一个唯一的非敏感请求 ID。使用
-`golive publish FILE --update SITE --request-id ID --json` 提交。
-即使终端没有输出，也可用 `golive status --request-id ID --json` 对账。
-同一请求重试复用该 ID 和原始输入，新的发布才使用新 ID。
-若返回 `unknown`，保留现场并检查清单、文件和备份。详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。
+每次发布前先生成一个非敏感的请求 ID，保存到任务记录。首次发布和更新都可以带上它。
+例如，首次发布私有台账时运行以下命令。将 ID 换成已保存的 UUID。
+
+```sh
+golive publish ledger.html --slug ledger --access restricted --owner owner@example.org --data-model expenses --request-id ID --json
+golive status --request-id ID --json
+```
+
+- 返回 `committed` 时，原回执已保存。同一请求重试会返回这份回执。
+- 返回 `interrupted_before_commit` 时，用原文件、原参数和原 ID 重试。首次发布保留
+  `--slug` 和 `--access`，不要改成 `--update`。查询只核对首次创建的现场，重试才会提交已暂存的页面。
+- 返回 `unknown` 时，保留 `.publishing`、权限库和业务数据。用
+  `golive doctor --site SITE --json` 和 `golive access SITE` 核对站点归属、权限、模型和备份。
+  旧操作缺少创建凭据、现场有变动或模型已有记录时，系统不会自动接管。不要删站或换 ID 抢占别名。
+  详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。
 
 预检和正式发布的 JSON 中可读取 `code`、`stage` 和 `next_step`。
 有操作 ID 时，按操作 ID 查询也能取得原失败原因。

@@ -370,7 +370,10 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(401, {"message": "Sign in to continue"})
                     return
                 policy = current[sid]
-                if not site or not self.storage.exists(sid) or method not in site_access.permissions(site, policy, user):
+                if (not site or not self.storage.exists(sid)
+                        or (isinstance(self.storage, LocalStorage)
+                            and self.storage.site_path(sid).with_name(".publishing").exists())
+                        or method not in site_access.permissions(site, policy, user)):
                     self._send_json(403, {"message": "Data access denied"})
                     return
                 allowed = set(policy["models"])

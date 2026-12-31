@@ -144,9 +144,20 @@ golive status --request-id "$(cat publish-request.txt)" --json
 - A committed operation returns its original receipt. Repeating the identical
   command with the same key returns that receipt without publishing again.
   A later change may have superseded that version. Verify the live page separately.
-- If the original process exited before the manifest transaction, status can
-  restore the verified prior page using its matching snapshot and report
-  `interrupted_before_commit`. Retry with the **same** ID and unchanged input.
+- For an update interrupted before the manifest transaction, status can
+  restore the verified prior page using its matching snapshot.
+- For a **first private publish**, include `--request-id` in the original
+  creation command. Once the page has been staged, status checks the operation
+  marker, page digest, site, grants, destination, publication history and model
+  usage. It keeps the page and private data API closed. If status reports
+  `interrupted_before_commit`, rerun the exact creation command with the same
+  ID. Keep `--slug` and `--access` and omit `--update`. The retry commits the
+  staged page in place, with no second site or backup.
+- If the creation proof is missing (including older journals), the model
+  already has rows or the evidence changed, preserve the site and grants.
+  Check `golive doctor --site SITE --json` and `golive access SITE` against
+  the original request. Investigate data ownership before restoring from a
+  consistent backup. Never remove the marker to release a slug.
 - A committed operation interrupted before activation can finish only after
   the operation marker, manifest version, HTML digest and access checks match.
   If the result stays `unknown`, preserve the marker and inspect the site and

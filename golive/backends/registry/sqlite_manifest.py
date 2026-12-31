@@ -63,13 +63,18 @@ class SqliteManifests:
 
     def put_manifest(self, site_id: str, content_sha256: str = "",
                      source_type: str = "unknown", injections=None,
-                     data_models=None, published_with: str = "", *, record=None) -> dict:
+                     data_models=None, published_with: str = "", *, record=None, initial=False) -> dict:
         """Record what a publish actually produced. Replaces any prior row."""
         row = R.manifest_row(
             site_id, content_sha256=content_sha256, source_type=source_type,
             injections=injections, data_models=data_models,
             published_with=published_with)
         with self._conn() as c:
+            if initial:
+                c.execute("BEGIN IMMEDIATE")
+                if (c.execute("SELECT 1 FROM site_manifests WHERE site_id=?", (site_id,)).fetchone()
+                        or c.execute("SELECT 1 FROM site_model_bindings WHERE site_id=?", (site_id,)).fetchone()):
+                    raise ValueError("Site already has publication history")
             c.execute(
                 "INSERT OR REPLACE INTO site_manifests (site_id, "
                 "schema_version, content_sha256, source_type, injections, "

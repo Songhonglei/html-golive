@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import closing, contextmanager
 import hashlib
 import json
+import os
 import sqlite3
 import uuid
 
@@ -132,16 +133,36 @@ def failed(item, code, **details):
         return result
 
 
+def creation_proof(item, site, html, policy):
+    """Bind a staged first private page to its enrollment and original destination."""
+    from golive.backends.factory import sql_dsn_env
+    cfg = get_config()
+    targets = [os.environ.get(sql_dsn_env(cfg, driver), "")
+               for driver in (cfg.registry.backend, cfg.data.backend)
+               if driver in ("postgres", "mysql")]
+    fields = [item["operation_id"], item["request_hash"], site,
+              baseline(site, html, policy, None), cfg.registry.backend, targets,
+              cfg.data.templates_table, cfg.data.sqlite_path, cfg.auth.oidc_issuer,
+              cfg.auth.oidc_client_id]
+    # Only the combined digest goes into the operation journal.
+    return digest(json.dumps(fields, sort_keys=True))
+
+
 def commit(storage, site, html, policy, item, source_type, creating=False,
-           port=None, finish=None):
+           port=None, finish=None, resume=False):
     """Caller holds site lock and access guard. Commit proof with the manifest."""
     sid = site["site_id"]
     site_access.check_write(sid, html, site_access.policies())
     from golive.backends.storage.local import ManifestRollback
     fields = describe(site, html, policy, port)
     before = None if creating else digest(storage.read(sid))
-    checkpoint(item, "write", site_id=sid, slug=fields["slug"], previous_sha256=before,
-               previous_version=version(sid), proposed_sha256=fields["artifact_sha256"])
+    if resume and (not creating or not policy or not item.get("creation_proof")):
+        raise ValueError("Expected a verified private creation")
+    if not resume:
+        if creating and policy and item.get("request_id"):
+            item["creation_proof"] = creation_proof(item, site, html, policy)
+        checkpoint(item, "write", site_id=sid, slug=fields["slug"], previous_sha256=before,
+                   previous_version=version(sid), proposed_sha256=fields["artifact_sha256"])
     result = dict(item, **fields)
     result.update(ok=True, stage="committed", status="published", code="ok", write_state="committed",
                   checks={"scan": "passed", "publication": "committed"})
@@ -149,6 +170,11 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
     def record(db, manifest):
         result["published_at"] = manifest["published_at"]
         result["baseline"] = baseline(site, html, policy, manifest["published_at"])
+        if resume:
+            row = db.execute("SELECT result FROM publication_operations WHERE id=?",
+                             (item["operation_id"],)).fetchone()
+            if not row or json.loads(row[0]) != item:
+                raise ValueError("The staged operation changed")
         if finish:
             finish(db, result)
         save(db, result)
@@ -158,7 +184,7 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
 
     try:
         storage._commit(html, sid, not creating, source_type, record=record,
-                        operation_id=item["operation_id"],
+                        operation_id=item["operation_id"], resume=resume,
                         snapshot_ready=remember_snapshot if item.get("request_id") else None)
     except ManifestRollback as exc:
         # Still holding the writer lock. Verify both sides of the rollback.
@@ -197,7 +223,20 @@ def status(op_id):
             html = path.read_bytes().decode("utf-8")
             if digest(html) != result["artifact_sha256"] or version(sid) != result.get("published_at"):
                 return pending
-            site_access.check_write(sid, html, site_access.policies())
+            current = site_access.policies()
+            site_access.check_write(sid, html, current)
+            if (result.get("request_id") and result.get("previous_sha256") is None
+                    and result.get("access_scope") in ("restricted", "authenticated")):
+                from golive.backends.factory import get_registry
+                from golive.backends.registry.sqlite_manifest import get_manifests
+                site = get_registry().get(sid)
+                manifest = get_manifests().get_manifest(sid)
+                if (not site or not manifest or sid not in current
+                        or not (peek_home() / ".protected").is_file()
+                        or path.is_symlink() or path.parent.is_symlink() or marker.is_symlink()
+                        or manifest["content_sha256"] != result["artifact_sha256"]
+                        or creation_proof(result, site, html, current[sid]) != result.get("creation_proof")):
+                    return pending
             marker.unlink()
             return result
     except (OSError, RuntimeError, ValueError, sqlite3.Error):

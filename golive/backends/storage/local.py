@@ -84,7 +84,11 @@ class LocalStorage:
             return self._commit(html, site_id, backup_previous, source_type)
 
     def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id="",
-                snapshot_ready=None):
+                snapshot_ready=None, resume=False):
+        p = self.site_path(site_id)
+        marker = p.with_name(".publishing")
+        if not resume and marker.exists():
+            raise ValueError("Incomplete publication. Reconcile the original operation first.")
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -97,9 +101,24 @@ class LocalStorage:
             raise ValueError("Security scan blocked the final HTML")
         models = template_api.model_codes(html)
         store = get_manifests()
-        p = self.site_path(site_id)
+
+        def commit_manifest():
+            store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
+                               layers_present(html), models, __version__,
+                               **({"record": record} if record is not None else {}),
+                               **({"initial": True} if resume else {}))
+
+        if resume:
+            # The original process already staged these bytes. A transaction
+            # failure must leave both files untouched for the next attempt.
+            if (backup_previous or not operation_id or not record
+                    or marker.read_bytes() != operation_id.encode("ascii")
+                    or p.read_bytes() != html.encode("utf-8")):
+                raise ValueError("Invalid staged publication")
+            commit_manifest()
+            marker.unlink()
+            return p
         previous = p.read_text(encoding="utf-8") if p.exists() else None
-        marker = p.with_name(".publishing")
         p.parent.mkdir(parents=True, exist_ok=True)
         # Name the operation before swapping bytes. Only that operation can
         # finish an interrupted activation, after checking its commit proof.
@@ -113,9 +132,7 @@ class LocalStorage:
                     snapshot_ready(snapshot)
             self._replace(html, site_id, False)
             try:
-                store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
-                                   layers_present(html), models, __version__,
-                                   **({"record": record} if record is not None else {}))
+                commit_manifest()
             except Exception as exc:
                 if operation_id:
                     # The receipt and manifest share a transaction. A lost reply

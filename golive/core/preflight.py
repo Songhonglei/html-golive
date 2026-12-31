@@ -85,7 +85,7 @@ def _existing_pages(cfg, checks):
         yield page.read_text(encoding="utf-8")
 
 
-def _has_rows(cfg, models, checks):
+def _has_rows(cfg, models, checks, *, require_table=False):
     """Do not construct a TemplateStore here: its initializer creates tables."""
     table = cfg.data.templates_table or "golive_templates"
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
@@ -94,9 +94,13 @@ def _has_rows(cfg, models, checks):
     if backend in ("", "sqlite"):
         path = Path(cfg.data.sqlite_path).absolute() if cfg.data.sqlite_path else peek_home() / "data.db"
         if not path.exists():
+            if require_table:
+                raise RuntimeError("Missing data store")
             return False
         with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE name=? COLLATE NOCASE", (table,)).fetchone():
+                if require_table:
+                    raise RuntimeError("Missing data store")
                 return False
             return any(db.execute(f"SELECT 1 FROM {table} WHERE model_code=? LIMIT 1",
                                   (model,)).fetchone() for model in models)
@@ -106,6 +110,8 @@ def _has_rows(cfg, models, checks):
         exists = ("SELECT 1 WHERE to_regclass(%s) IS NOT NULL" if backend == "postgres" else
                   "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=%s")
         if not db.execute(exists, (table,)).fetchone():
+            if require_table:
+                raise RuntimeError("Missing data store")
             return False
         return any(db.execute(f"SELECT 1 FROM {table} WHERE model_code=%s LIMIT 1",
                               (model,)).fetchone() for model in models)

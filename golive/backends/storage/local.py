@@ -35,18 +35,20 @@ class LocalStorage:
     def exists(self, site_id: str) -> bool:
         return self.site_path(site_id).exists()
 
-    def active(self, site_id: str) -> bool:
-        """A registered row or a staged file alone is not a live page."""
+    def has_unmarked_page(self, site_id: str) -> bool:
+        """File check only. Directory listings check reservations in bulk."""
         path = self.site_path(site_id)
         return path.is_file() and not path.with_name(".publishing").exists()
 
+    def active(self, site_id: str) -> bool:
+        """An unexpected file cannot activate a reserved first publication."""
+        from golive.core.private_registration import reserved
+        return self.has_unmarked_page(site_id) and not reserved(site_id)
+
     def read(self, site_id: str) -> str:
-        p = self.site_path(site_id)
-        if p.with_name(".publishing").exists():
-            raise FileNotFoundError("Incomplete publication. Check and republish this site.")
-        if not p.exists():
-            raise FileNotFoundError(f"site content not found: {site_id}")
-        return p.read_text(encoding="utf-8")
+        if not self.active(site_id):
+            raise FileNotFoundError(f"site content unavailable: {site_id}")
+        return self.site_path(site_id).read_text(encoding="utf-8")
 
     # ── write ───────────────────────────────────────────────────────────────
 
@@ -96,7 +98,7 @@ class LocalStorage:
             if (not staged or p.exists() or not operation_id
                     or marker.read_bytes() != operation_id.encode("ascii")):
                 raise ValueError("Incomplete publication. Reconcile the original operation first.")
-        if not staged and not resume and backup_previous and not p.exists():
+        if not staged and not resume and backup_previous:
             from golive.core.private_registration import reserved
             if reserved(site_id):
                 raise ValueError("Private registration pending. Use the original request ID.")

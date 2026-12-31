@@ -159,12 +159,25 @@ def build_policy(data, models):
     return policy
 
 
-@contextmanager
 def guard(exclusive=False):
-    """Serialize policy changes with page publication and in-flight data operations."""
+    """Serialize model ownership checks, publication, data operations and ACL writes."""
+    return _guard(".site-access.lock", exclusive)
+
+
+def page_guard(exclusive=False):
+    """Readers need a stable ACL, not the entire enrollment transaction.
+
+    Writers acquire guard() first and this lock only while saving grants
+    and protection markers. Page readers never acquire the model lock.
+    """
+    return _guard(".page-access.lock", exclusive)
+
+
+@contextmanager
+def _guard(name, exclusive):
     import fcntl
     peek_home().mkdir(parents=True, exist_ok=True)
-    with (peek_home() / ".site-access.lock").open("a") as lock:
+    with (peek_home() / name).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
         yield
 
@@ -216,6 +229,11 @@ def save(site_id, policy, actor):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", site_id):
         raise ValueError("Invalid site ID")
     _validate(policy)
+    with page_guard(exclusive=True):
+        _save_policy(site_id, policy, actor)
+
+
+def _save_policy(site_id, policy, actor):
     path = peek_home() / "site-access"
     path.mkdir(mode=0o700, exist_ok=True)
     (peek_home() / ".protected").touch(mode=0o600)

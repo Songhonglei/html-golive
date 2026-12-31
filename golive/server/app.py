@@ -193,7 +193,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         # Check local activation before reading the ACL. A private page cannot
         # become active before its policy is saved, even without a request ID.
         if isinstance(self.storage, LocalStorage):
-            sites = [s for s in sites if self.storage.active(s["site_id"])]
+            sites = [s for s in sites if self.storage.has_unmarked_page(s["site_id"])]
         pending, current = site_access.directory_state()
         user = self._session_user()
         visible = []
@@ -238,12 +238,14 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_site(self, site: dict):
-        if self.channel != "private":
+        # LocalStorage.read checks the reservation itself. Switching storage
+        # must not expose a local reservation through another backend.
+        if not isinstance(self.storage, LocalStorage):
             from golive.core.private_registration import reserved
             if reserved(site["site_id"]):
                 self._send_json(404, {"error": "Unknown site"})
                 return
-        with site_access.guard():
+        with site_access.page_guard():
             policy = site_access.policies().get(site["site_id"])
             if bool(policy) != (self.channel == "private"):
                 self._send_json(404, {"error": "Unknown site"})

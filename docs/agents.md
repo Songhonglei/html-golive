@@ -160,7 +160,11 @@ golive status --request-id "$(cat publish-request.txt)" --json
   and detail response, `publication_pending: true` means the site has no live
   link yet. Before grants are saved, `access_scope` is `pending`. After that,
   the scope reflects the saved grants even if activation is still pending.
-  Use the original request ID to check the outcome.
+  Use the original request ID to check the outcome. An unexpected HTML
+  file cannot activate the page or its data API. Preserve that file for
+  investigation. Unrelated pages remain readable during registration.
+  Page reads still wait for an ACL change to finish and fail closed if
+  the access store cannot be read.
 - If the creation proof is missing (including older journals), the model
   already has rows or the evidence changed, preserve the site and grants.
   Check `golive doctor --site SITE --json` and `golive access SITE` against

@@ -5,6 +5,9 @@ GOLIVE_TEST_SUPABASE_ANON_KEY and GOLIVE_TEST_SUPABASE_SERVICE_KEY.
 Use a disposable local/test project: each case creates unique tables/bucket,
 then removes them. No existing tables or buckets are read or altered.
 """
+from __future__ import annotations
+
+from contextlib import ExitStack, contextmanager
 import json
 import os
 import threading
@@ -29,6 +32,18 @@ def supabase_live(tmp_path, monkeypatch):
         pytest.skip('real Supabase test environment not configured')
     if not all(settings.values()):
         pytest.fail('all four GOLIVE_TEST_SUPABASE_* variables are required', pytrace=False)
+    with _instance(settings, tmp_path, monkeypatch) as instance:
+        yield instance
+
+
+@contextmanager
+def _instance(settings, tmp_path, monkeypatch):
+    with ExitStack() as cleanup:
+        yield _open_supabase(settings, tmp_path, monkeypatch, cleanup)
+
+
+def _open_supabase(settings, tmp_path, monkeypatch, cleanup):
+    """Register cleanup at each acquisition, including failures before yield."""
     import psycopg
     from golive.backends.data.supabase import CREATE_TABLE_SQL as DATA_SQL
     from golive.backends.registry.supabase_store import CREATE_TABLE_SQL as REGISTRY_SQL
@@ -40,6 +55,8 @@ def supabase_live(tmp_path, monkeypatch):
     monkeypatch.setenv('GOLIVE_SUPABASE_ANON_KEY', settings['ANON_KEY'])
     monkeypatch.setenv('GOLIVE_SUPABASE_SERVICE_KEY', settings['SERVICE_KEY'])
     monkeypatch.setenv('GOLIVE_SUPABASE_URL', settings['URL'])
+    cleanup.callback(reset_cache)
+    cleanup.callback(reset_config)
     reset_cache(); reset_config()
     cfg = Config()
     cfg.supabase.url = settings['URL']
@@ -65,9 +82,20 @@ storage:
     cfg.source_path = str(config); set_config(cfg)
     headers = supabase_headers(settings['SERVICE_KEY'])
     storage_api = settings['URL'].rstrip('/') + '/storage/v1'
+
+    def drop_tables():
+        # A failed notification must not roll back removal of the test tables.
+        with psycopg.connect(settings['DB_DSN'], autocommit=True) as db:
+            db.execute(f'DROP TABLE IF EXISTS {table}, {registry}')
+            db.execute("NOTIFY pgrst, 'reload schema'")
+
     with psycopg.connect(settings['DB_DSN']) as db:
-        db.execute(DATA_SQL.format(table=table))
-        db.execute(REGISTRY_SQL.format(table=registry))
+        # Both tables must be ours. Even a name collision must roll back
+        # the entire setup transaction without altering an existing table.
+        for ddl, name in ((DATA_SQL, table), (REGISTRY_SQL, registry)):
+            prefix = 'create table if not exists '
+            assert ddl.startswith(prefix)
+            db.execute('create table ' + ddl[len(prefix):].format(table=name))
         db.execute(f'GRANT ALL ON {table}, {registry} TO service_role')
         db.execute(f'ALTER TABLE {registry} ENABLE ROW LEVEL SECURITY')
         db.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
@@ -75,10 +103,25 @@ storage:
         db.execute(f'''CREATE POLICY acceptance ON {table} FOR ALL TO anon
                       USING (model_code <> 'private') WITH CHECK (model_code <> 'private')''')
         db.execute("NOTIFY pgrst, 'reload schema'")
-    response = requests.post(storage_api + '/bucket', headers=headers,
-                             json={'id': bucket, 'name': bucket, 'public': False}, timeout=20)
-    if not response.ok:
-        pytest.fail(f'cannot create isolated Storage bucket: HTTP {response.status_code}', pytrace=False)
+    cleanup.callback(drop_tables)
+
+    def bucket_request(action, method, suffix, **kwargs):
+        try:
+            response = method(storage_api + '/bucket' + suffix, headers=headers, timeout=20,
+                              allow_redirects=False, **kwargs)
+        except requests.RequestException:
+            pytest.fail(f'Storage {action} outcome unknown for {bucket}. Check ownership '
+                        'before manual cleanup.', pytrace=False)
+        if not 200 <= response.status_code < 300:
+            pytest.fail(f'Storage {action} failed for {bucket}: HTTP {response.status_code}',
+                        pytrace=False)
+
+    bucket_request('create', requests.post, '',
+                   json={'id': bucket, 'name': bucket, 'public': False})
+    # LIFO: empty all objects (including snapshots), then delete this bucket.
+    # Failure of either operation cannot prevent database and config cleanup.
+    cleanup.callback(bucket_request, 'delete', requests.delete, '/' + bucket)
+    cleanup.callback(bucket_request, 'empty', requests.post, f'/{bucket}/empty')
     public = PostgrestClient(settings['URL'], settings['ANON_KEY'])
     for attempt in range(30):
         try:
@@ -88,22 +131,14 @@ storage:
             time.sleep(.2)
     from golive.server.app import make_server
     server = make_server('127.0.0.1', 0)
-    thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
-    state = SimpleNamespace(cfg=cfg, home=tmp_path, data=get_template_store(cfg),
-                            registry=get_registry(cfg), storage=get_storage(cfg),
-                            public=public, base=f'http://127.0.0.1:{server.server_address[1]}')
-    try:
-        yield state
-    finally:
-        server.shutdown(); server.server_close(); thread.join(5)
-        # Empty only this case's bucket, including unreferenced rollback snapshots.
-        empty = requests.post(storage_api + f'/bucket/{bucket}/empty', headers=headers, timeout=20)
-        deleted = requests.delete(storage_api + '/bucket/' + bucket, headers=headers, timeout=20)
-        with psycopg.connect(settings['DB_DSN']) as db:
-            db.execute(f'DROP TABLE {table}, {registry}')
-            db.execute("NOTIFY pgrst, 'reload schema'")
-        reset_config(); reset_cache()
-        assert empty.ok and deleted.ok, 'isolated Supabase bucket cleanup failed'
+    cleanup.callback(server.server_close)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    cleanup.callback(thread.join, 5)
+    cleanup.callback(server.shutdown)
+    return SimpleNamespace(cfg=cfg, home=tmp_path, data=get_template_store(cfg),
+                           registry=get_registry(cfg), storage=get_storage(cfg),
+                           public=public, base=f'http://127.0.0.1:{server.server_address[1]}')
 
 
 def test_live_supabase_registry_storage_and_rollback(supabase_live):

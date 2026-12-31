@@ -285,6 +285,7 @@ jobs:
             --stack golive-ci --output-format json > "$RUNNER_TEMP/supabase-status.json"
       - name: Verify real PostgREST, Storage, RLS and all migration pairs
         env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
           GOLIVE_MYSQL_DSN: mysql://golive:golive_ci@127.0.0.1:3306/golive_test
         run: |
           python - <<'PY'
@@ -305,20 +306,14 @@ jobs:
           with psycopg.connect(settings['DB_URL'], autocommit=True) as db:
               db.execute('CREATE DATABASE golive_sql_acceptance')
           env['GOLIVE_PG_DSN'] = make_conninfo(settings['DB_URL'], dbname='golive_sql_acceptance')
-          result = subprocess.run([sys.executable, '-m', 'pytest', 'tests/test_supabase_live.py',
+          result = subprocess.run([sys.executable, '-m', 'pytest', '-p', 'pytest_timeout',
+                                   'tests/test_supabase_live.py',
                                    'tests/test_sql_backend_migration.py', '-q', '--tb=short',
                                    '--timeout=60', '--junitxml=supabase-results.xml'], env=env)
           sys.exit(result.returncode)
           PY
-      - name: Require every live Supabase case
-        run: |
-          python - <<'PY'
-          import xml.etree.ElementTree as ET
-          cases = ET.parse('supabase-results.xml').findall('.//testcase')
-          live = [c for c in cases if c.get('classname', '').endswith('test_supabase_live')]
-          assert len(live) == 8 and all(c.find('skipped') is None for c in live)
-          assert all(c.find('failure') is None and c.find('error') is None for c in live)
-          PY
+      - name: Require all 14 Supabase and SQL migration cases
+        run: python3 .github/scripts/check_acceptance.py supabase supabase-results.xml
       - name: Stop only this test stack
         if: always()
         run: supabase --workdir "$RUNNER_TEMP/golive-supabase" stack stop --stack golive-ci
@@ -336,27 +331,33 @@ jobs:
       - name: Install isolated environment test dependencies
         run: pip install -e '.[dev,mysql]'
       - name: Pull fixed MySQL sandbox image
+        id: sandbox_image
         run: docker pull mysql:8.4.13
       - name: Docker ownership, lifecycle, TLS and proxy acceptance
         env:
           GOLIVE_TEST_DOCKER: "1"
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: |
-          python -m pytest tests/test_sandbox_environment.py tests/test_proxy_tls_environment.py \
+          python3 -m pytest -p pytest_timeout tests/test_sandbox_environment.py tests/test_proxy_tls_environment.py \
             -q --timeout=300 -o junit_family=legacy --junitxml=environment-results.xml
-          python - <<'PY'
-          import xml.etree.ElementTree as ET
-          cases = ET.parse('environment-results.xml').findall('.//testcase')
-          live = [c for c in cases if c.get('name', '').startswith('test_real_')]
-          assert len(live) == 4
-          assert all(c.find('skipped') is None and c.find('failure') is None
-                     and c.find('error') is None for c in live)
-          PY
+          python3 .github/scripts/check_acceptance.py environment environment-results.xml
+      - name: Record MySQL platform digest for offline reproduction
+        if: ${{ !cancelled() && steps.sandbox_image.outcome == 'success' }}
+        run: |
+          if python3 .github/scripts/mysql_image.py mysql:8.4.13 > "$RUNNER_TEMP/mysql-image.json"; then
+            cp "$RUNNER_TEMP/mysql-image.json" mysql-image.json
+            cat mysql-image.json
+          else
+            echo "::warning::Could not resolve the pulled MySQL platform manifest. Do not reuse this run for offline image verification."
+          fi
       - name: Retain environment acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: environment-acceptance
-          path: environment-results.xml
+          path: |
+            environment-results.xml
+            mysql-image.json
           if-no-files-found: error
 
   installed:

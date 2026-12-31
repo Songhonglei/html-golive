@@ -1,11 +1,63 @@
 """Offline checks, with no API writes or GitHub secrets."""
 from __future__ import annotations
 
+from io import StringIO
+import json
 import subprocess
 import unittest
+from unittest.mock import patch
 
+from check_acceptance import check as check_acceptance
+from mysql_image import platform_digest, record
 from retry_capacity import MAC_JOB, retry
 from scope import full
+
+
+class Acceptance(unittest.TestCase):
+    def test_manifest_is_platform_specific(self):
+        root = "sha256:" + "1"*64
+        amd = "sha256:" + "2"*64
+        arm = "sha256:" + "3"*64
+        index = {"manifests": [
+            {"platform": {"os": "linux", "architecture": "arm64"}, "digest": arm},
+            {"platform": {"os": "linux", "architecture": "amd64"}, "digest": amd},
+            {"platform": {"os": "unknown", "architecture": "unknown"}, "digest": root},
+        ]}
+        self.assertEqual(platform_digest(index, root, "linux", "amd64"), amd)
+        self.assertEqual(platform_digest({"config": {}, "layers": []}, amd, "linux", "amd64"), amd)
+        with self.assertRaises(ValueError):
+            platform_digest(index, root, "windows", "amd64")
+        index["manifests"].append(index["manifests"][1])
+        with self.assertRaises(ValueError):
+            platform_digest(index, root, "linux", "amd64")
+
+    def test_image_lookup_uses_immutable_reference(self):
+        ref = "mysql@sha256:" + "1" * 64
+        info = {"Os": "linux", "Architecture": "amd64", "Id": "local",
+                "RepoDigests": [ref], "Config": {"Env": ["not-for-export"]}}
+        with patch("mysql_image.subprocess.check_output", side_effect=[
+                json.dumps([info]), '{"config": {}, "layers": []}']) as inspect:
+            result = record("mysql:8.4.13")
+        self.assertEqual(inspect.call_args.args[0][-1], ref)
+        self.assertEqual(result["platform"], "linux/amd64")
+        self.assertNotIn("Config", result)
+
+    def test_no_incomplete_junit_acceptance(self):
+        for suite, modules in [("environment", [("sandbox_environment", 11), ("proxy_tls_environment", 1)]),
+                               ("supabase", [("supabase_live", 8), ("sql_backend_migration", 6)])]:
+            def xml(cases):
+                return StringIO("<testsuite>" + "".join(cases) + "</testsuite>")
+
+            cases = []
+            for module, count in modules:
+                for i in range(count):
+                    prefix = "real_" if suite == "environment" and i < 3 else ""
+                    cases.append(f'<testcase classname="tests.test_{module}" name="test_{prefix}{i}"/>')
+            check_acceptance(suite, xml(cases))
+            for bad in (cases[:-1], cases[1:] + [cases[1]],
+                        cases[:-1] + [cases[-1].replace("/>", "><skipped/></testcase>")]):
+                with self.assertRaises(ValueError):
+                    check_acceptance(suite, xml(bad))
 
 
 class Workflows(unittest.TestCase):

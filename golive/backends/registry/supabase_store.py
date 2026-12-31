@@ -81,9 +81,9 @@ class SupabaseRegistry:
     # ── create / update ─────────────────────────────────────────────────────
 
     def create(self, name: str, slug: str = "", owner: str = "",
-               notes: str = "") -> dict:
-        site_id = uuid.uuid4().hex
-        now = _now()
+               notes: str = "", *, site_id=None, created_at=None, editable=False) -> dict:
+        site_id = site_id or uuid.uuid4().hex
+        now = created_at or _now()
         row = {
             "site_id": site_id,
             "name": name,
@@ -93,6 +93,8 @@ class SupabaseRegistry:
             "owner": owner,
             "notes": notes,
         }
+        if editable:
+            row["editable"] = True
         created = self.client.insert(self.table, row)
         return created[0] if created else row
 

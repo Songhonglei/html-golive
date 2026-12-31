@@ -147,12 +147,15 @@ golive status --request-id "$(cat publish-request.txt)" --json
 - For an update interrupted before the manifest transaction, status can
   restore the verified prior page using its matching snapshot.
 - For a **first private publish**, include `--request-id` in the original
-  creation command. Once the page has been staged, status checks the operation
-  marker, page digest, site, grants, destination, publication history and model
-  usage. It keeps the page and private data API closed. If status reports
+  creation command. Before taking a slug the CLI records the site ID and
+  fingerprints of the expected site and grants. A stop before registration,
+  after registration or after the initial grants can be retried in place.
+  Status checks ownership, destination and publication history. Once the
+  page is staged, it also verifies the marker and page digest. The page
+  and private data API stay closed during recovery. If status reports
   `interrupted_before_commit`, rerun the exact creation command with the same
   ID. Keep `--slug` and `--access` and omit `--update`. The retry commits the
-  staged page in place, with no second site or backup.
+  page once, without duplicating the site, initial grants or backups.
 - If the creation proof is missing (including older journals), the model
   already has rows or the evidence changed, preserve the site and grants.
   Check `golive doctor --site SITE --json` and `golive access SITE` against

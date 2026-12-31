@@ -84,11 +84,17 @@ class LocalStorage:
             return self._commit(html, site_id, backup_previous, source_type)
 
     def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id="",
-                snapshot_ready=None, resume=False):
+                snapshot_ready=None, resume=False, staged=None):
         p = self.site_path(site_id)
         marker = p.with_name(".publishing")
         if not resume and marker.exists():
-            raise ValueError("Incomplete publication. Reconcile the original operation first.")
+            if (not staged or p.exists() or not operation_id
+                    or marker.read_bytes() != operation_id.encode("ascii")):
+                raise ValueError("Incomplete publication. Reconcile the original operation first.")
+        if not staged and not resume and backup_previous and not p.exists():
+            from golive.core.private_registration import reserved
+            if reserved(site_id):
+                raise ValueError("Private registration pending. Use the original request ID.")
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -106,7 +112,7 @@ class LocalStorage:
             store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
                                layers_present(html), models, __version__,
                                **({"record": record} if record is not None else {}),
-                               **({"initial": True} if resume else {}))
+                               **({"initial": True} if resume or staged else {}))
 
         if resume:
             # The original process already staged these bytes. A transaction
@@ -122,8 +128,9 @@ class LocalStorage:
         p.parent.mkdir(parents=True, exist_ok=True)
         # Name the operation before swapping bytes. Only that operation can
         # finish an interrupted activation, after checking its commit proof.
-        marker.touch(mode=0o600)
-        marker.write_text(operation_id, encoding="ascii")
+        if not marker.exists():
+            marker.touch(mode=0o600)
+            marker.write_text(operation_id, encoding="ascii")
         snapshot = None
         try:
             if backup_previous and previous is not None:
@@ -131,9 +138,14 @@ class LocalStorage:
                 if snapshot_ready is not None:
                     snapshot_ready(snapshot)
             self._replace(html, site_id, False)
+            if staged:
+                staged()
             try:
                 commit_manifest()
             except Exception as exc:
+                if staged:
+                    # The private enrollment remains reserved for the same request.
+                    raise
                 if operation_id:
                     # The receipt and manifest share a transaction. A lost reply
                     # after commit must never roll back the already committed bytes.

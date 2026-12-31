@@ -374,8 +374,8 @@ def _site_delete(identity, site, body, registry, storage) -> tuple:
     ref = site.get("slug") or site["site_id"]
     if data.get("confirm") != ref:
         return _err(400, f'deletion requires body {{"confirm": "{ref}"}}')
-    from golive.core import site_access
-    if site["site_id"] in site_access.policies():
+    from golive.core import private_registration, site_access
+    if site["site_id"] in site_access.policies() or private_registration.reserved(site["site_id"]):
         return _err(409, "Archive or migrate protected data before retiring this site")
     try:
         storage.delete(site["site_id"])

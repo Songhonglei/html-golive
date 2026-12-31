@@ -339,13 +339,17 @@ def initial_policy(site, html, visibility, role, registry, storage):
     check_private_html(html, get_config())
     with guard(exclusive=True):
         current = policies()
-        check_ownership(sid, policy["models"], registry, storage, current)
-        if policy["models"]:
-            from golive.backends.factory import get_template_store
-            store = get_template_store()
-            if any(store.count(code) for code in policy["models"]):
-                raise ModelConflict("New private sites require unused models")
+        check_new_models(sid, policy, registry, storage, current)
         save(sid, policy, "local CLI")
+
+
+def check_new_models(sid, policy, registry, storage, current):
+    check_ownership(sid, policy["models"], registry, storage, current)
+    if policy["models"]:
+        from golive.backends.factory import get_template_store
+        store = get_template_store()
+        if any(store.count(code) for code in policy["models"]):
+            raise ModelConflict("New private sites require unused models")
 
 
 def cancel_new_site(site_id):

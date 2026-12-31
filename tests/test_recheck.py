@@ -25,7 +25,35 @@ from golive.backends.registry.sqlite_manifest import SqliteManifests
 window = sys.argv[1]
 def stop(*args, **kwargs):
     os._exit(87)
-if window == 'transaction':
+if window in ('before_register', 'after_register'):
+    from golive.backends.registry.sqlite_store import SqliteRegistry
+    create = SqliteRegistry.create
+    def interrupted(*args, **kwargs):
+        if window == 'after_register':
+            create(*args, **kwargs)
+        stop()
+    SqliteRegistry.create = interrupted
+elif window == 'after_acl':
+    from golive.core import site_access
+    save = site_access.save
+    def interrupted(*args, **kwargs):
+        save(*args, **kwargs)
+        stop()
+    site_access.save = interrupted
+elif window == 'before_write':
+    agent.write = stop
+elif window in ('before_marker', 'before_page', 'after_page'):
+    from golive.backends.storage.local import LocalStorage
+    replace = LocalStorage._replace
+    def interrupted(*args, **kwargs):
+        if window == 'after_page':
+            replace(*args, **kwargs)
+        stop()
+    if window == 'before_marker':
+        LocalStorage._commit = stop
+    else:
+        LocalStorage._replace = interrupted
+elif window == 'transaction':
     SqliteManifests.put_manifest = stop
 elif window == 'activation':
     unlink = Path.unlink

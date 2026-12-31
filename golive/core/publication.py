@@ -135,17 +135,28 @@ def failed(item, code, **details):
 
 def creation_proof(item, site, html, policy):
     """Bind a staged first private page to its enrollment and original destination."""
+    return _proof(item, [site, baseline(site, html, policy, None)])
+
+
+def _proof(item, evidence):
     from golive.backends.factory import sql_dsn_env
     cfg = get_config()
     targets = [os.environ.get(sql_dsn_env(cfg, driver), "")
                for driver in (cfg.registry.backend, cfg.data.backend)
                if driver in ("postgres", "mysql")]
-    fields = [item["operation_id"], item["request_hash"], site,
-              baseline(site, html, policy, None), cfg.registry.backend, targets,
+    fields = [item["operation_id"], item["request_hash"], *evidence, cfg.registry.backend, targets,
               cfg.data.templates_table, cfg.data.sqlite_path, cfg.auth.oidc_issuer,
               cfg.auth.oidc_client_id]
     # Only the combined digest goes into the operation journal.
     return digest(json.dumps(fields, sort_keys=True))
+
+
+def registration_proof(item):
+    """Bind the preallocated identity and expected enrollment before taking a slug."""
+    cfg = get_config()
+    return _proof(item, [item["site_id"], item["slug"], item["registration"],
+                         cfg.data.backend, cfg.data.api_base, site_access.origins(cfg),
+                         cfg.supabase.url if cfg.registry.backend == "supabase" else ""])
 
 
 def commit(storage, site, html, policy, item, source_type, creating=False,
@@ -161,7 +172,8 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
     if not resume:
         if creating and policy and item.get("request_id"):
             item["creation_proof"] = creation_proof(item, site, html, policy)
-        checkpoint(item, "write", site_id=sid, slug=fields["slug"], previous_sha256=before,
+        checkpoint(item, "staging" if "registration" in item else "write",
+                   site_id=sid, slug=fields["slug"], previous_sha256=before,
                    previous_version=version(sid), proposed_sha256=fields["artifact_sha256"])
     result = dict(item, **fields)
     result.update(ok=True, stage="committed", status="published", code="ok", write_state="committed",
@@ -185,6 +197,7 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
     try:
         storage._commit(html, sid, not creating, source_type, record=record,
                         operation_id=item["operation_id"], resume=resume,
+                        staged=(lambda: checkpoint(item, "write")) if "registration" in item else None,
                         snapshot_ready=remember_snapshot if item.get("request_id") else None)
     except ManifestRollback as exc:
         # Still holding the writer lock. Verify both sides of the rollback.

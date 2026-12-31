@@ -106,11 +106,16 @@ def inspect(args):
 def write(args, registry, storage, site, html, creating=False):
     """Re-read the exact target, generation and policy inside the content lock."""
     sid = site["site_id"]
-    with storage._write_lock(sid), site_access.guard():
-        fresh = registry.get(sid)
+    enrolled = creating and "registration" in args.operation
+    with storage._write_lock(sid), site_access.guard(exclusive=enrolled):
+        if enrolled:
+            from golive.core.private_registration import verify
+            fresh, policy = verify(args.operation, registry, storage, site_access.policies())
+        else:
+            fresh = registry.get(sid)
+            policy = site_access.policies().get(sid)
         if not fresh:
             raise pub.Blocked("site_not_found")
-        policy = site_access.policies().get(sid)
         if not creating:
             pub.check(fresh, storage.read(sid), policy, args.expect)
         elif storage.exists(sid) or (policy or {}).get("visibility", "public") != (args.access or "public"):
@@ -136,7 +141,7 @@ def publish(args):
             policy = site_access.policies().get(args.update)
             args.expect = pub.check(site, storage.read(args.update), policy, args.expect)
         pub.checkpoint(args.operation, "prepare", baseline=args.expect)
-    else:
+    elif "registration" not in args.operation:
         pub.checkpoint(args.operation, "access", slug=args.slug)
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         if _publish_site(args):
@@ -198,7 +203,15 @@ def _run(args):
                 site_access.validate_config(get_config())
                 if args.data_model:
                     site_access.require_proxy(get_config())
-            result = publish(args)
+            try:
+                result = publish(args)
+            except (Exception, SystemExit, KeyboardInterrupt):
+                if "registration" not in item:
+                    raise
+                # Do not finalize a reserved request on a transient failure.
+                from golive.core import private_registration
+                result = (pub.uncertain(item) if item["stage"] == "write"
+                          else private_registration.uncertain(item))
         else:
             site_access.require_local(get_config())
             result = inspect(args)

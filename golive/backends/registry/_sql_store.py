@@ -15,15 +15,15 @@ class SQLRegistry:
     # ── create / update ─────────────────────────────────────────────────────
 
     def create(self, name: str, slug: str = "", owner: str = "",
-               notes: str = "") -> dict:
-        site_id = uuid.uuid4().hex
+               notes: str = "", *, site_id=None, created_at=None, editable=False) -> dict:
+        site_id = site_id or uuid.uuid4().hex
         slug_norm = slug.strip().lower() or None
-        now = _now()
+        now = created_at or _now()
         with self._conn() as c:
             c.execute(
                 "INSERT INTO sites (site_id, name, slug, created_at, "
-                "updated_at, owner, notes) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (site_id, name, slug_norm, now, now, owner, notes))
+                "updated_at, owner, notes, editable) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                (site_id, name, slug_norm, now, now, owner, notes, bool(editable)))
             c.commit()
         return self.get(site_id)
 

@@ -155,3 +155,111 @@ def test_retry_manifest_rollback_keeps_staged_files(project):
         db.execute("DROP TRIGGER refuse_receipt")
     assert run(*args) == run("status", "--request-id", args[-1])
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("window", [
+    "before_register", "after_register", "after_acl", "before_write",
+    "before_marker", "before_page", "after_page",
+])
+def test_repeat_early_interruption(project, window):
+    Path("golive.yaml").write_text(TEAM)
+    args = ["publish", "index.html", "--slug", "Early", "--access", "restricted", "--enable-editor",
+            "--owner", "owner@example.org", "--data-model", "unused", "--request-id", str(uuid.uuid4())]
+    home = project / "home"
+    identity = None
+    # Completed registration steps must not run a second time.
+    again = {"after_register": "before_write", "after_acl": "before_write", "after_page": "transaction"}
+    for step in (window, again.get(window, window)):
+        interrupt(step, args)
+        row = run("status", "--request-id", args[-1], ok=False)
+        assert row["write_state"] == "not_committed" and row["code"] == "interrupted_before_commit"
+        assert "owner@example.org" not in json.dumps(row)
+        sid = row["site_id"]
+        if identity is None:
+            identity = sid, row["operation_id"]
+        assert (sid, row["operation_id"]) == identity
+        page = home / "sites" / sid / "index.html"
+        assert page.exists() == (window == "after_page")
+        assert page.with_name(".publishing").exists() == (window in ("before_page", "after_page"))
+        if window not in ("before_register", "after_register"):
+            assert len(policy_state(home)[1]) == 1
+        if window != "before_register":
+            assert run(*args[:-1], str(uuid.uuid4()), ok=False)["code"] == "publish_blocked"
+            plain = subprocess.run([sys.executable, "-m", "golive.cli", "publish", "index.html",
+                                    "--update", sid, "--data-model", "unused"], capture_output=True, timeout=25)
+            assert plain.returncode
+        assert run(*args, "--name", "changed", ok=False)["code"] == "request_conflict"
+    result = run(*args)
+    assert result == run("status", "--request-id", args[-1]) == run(*args)
+    assert (result["site_id"], result["operation_id"]) == identity
+    assert result["access_scope"] == "restricted" and not page.with_name(".publishing").exists()
+    assert hashlib.sha256(page.read_bytes()).hexdigest() == result["artifact_sha256"]
+    assert not list((home / "backups").glob("*/*.html"))
+    assert len(policy_state(home)[1]) == 1
+    with sqlite3.connect(home / "registry.db") as db:
+        assert db.execute("SELECT site_id,slug,editable FROM sites").fetchall() == [(sid, "early", 1)]
+        assert db.execute("SELECT site_id,published_at FROM site_manifests").fetchall() == [
+            (sid, result["published_at"])]
+        assert db.execute("SELECT * FROM site_model_bindings").fetchall() == [(sid, "unused", result["artifact_sha256"])]
+        assert sum(json.loads(r[0])["ok"] for r in db.execute("SELECT result FROM publication_operations")) == 1
+
+
+@pytest.mark.parametrize("change", ["transfer", "grants", "records", "evidence", "other", "missing_acl",
+                                    "missing_site", "missing_db", "legacy", "unexpected_page"])
+def test_registration_must_remain_owned_and_unused(project, change):
+    args, home, page = first(project, "before_write")
+    sid = page.parent.name
+    assert not page.exists() and not page.with_name(".publishing").exists()
+    if change == "records":
+        run("data", "create", "--model-code", "unused", "--name", "not ours")
+    elif change == "missing_db":
+        (home / "data.db").rename(home / "save.db")
+    elif change == "unexpected_page":
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text("<p>other</p>")
+    elif change in ("grants", "missing_acl"):
+        with sqlite3.connect(home / "site-access/policies.db") as db:
+            if change == "missing_acl":
+                db.execute("DELETE FROM access")
+                (home / "site-access" / (sid + ".protected")).unlink()
+            else:
+                grant = json.loads(db.execute("SELECT policy FROM access").fetchone()[0])
+                grant["visibility"] = "authenticated"
+                db.execute("UPDATE access SET policy=?", (json.dumps(grant),))
+    else:
+        with sqlite3.connect(home / "registry.db") as db:
+            if change == "transfer":
+                db.execute("UPDATE sites SET owner='other@example.org'")
+            elif change == "missing_site":
+                db.execute("DELETE FROM sites")
+            elif change == "other":
+                db.execute("INSERT INTO publication_operations VALUES ('another',?)",
+                           (json.dumps({"site_id": sid, "status": "pending"}),))
+            else:
+                row = json.loads(db.execute("SELECT result FROM publication_operations").fetchone()[0])
+                del row["registration_proof"]
+                if change == "legacy":
+                    del row["registration"], row["site_id"]
+                    row["stage"] = "register"
+                db.execute("UPDATE publication_operations SET result=?", (json.dumps(row),))
+
+    def state():
+        return {p.relative_to(home): p.read_bytes() for p in home.rglob("*")
+                if p.is_file() and p.suffix in (".html", ".db", ".protected")}
+    before = state()
+    for r in [run("status", "--request-id", args[-1], ok=False), run(*args, ok=False)]:
+        assert r["write_state"] == "unknown" and "golive access" in r["next_step"]
+        assert ".publishing" not in r["next_step"]
+    assert state() == before and not page.with_name(".publishing").exists()
+
+
+def test_slug_taken_before_registration(project):
+    Path("golive.yaml").write_text(TEAM)
+    args = ["publish", "index.html", "--slug", "early", "--access", "restricted",
+            "--owner", "owner@example.org", "--data-model", "unused", "--request-id", "original"]
+    interrupt("before_register", args)
+    winner = run(*args[:-1], "winner")
+    assert run("status", "--request-id", "original", ok=False)["write_state"] == "unknown"
+    assert run(*args, ok=False)["write_state"] == "unknown"
+    assert run(*args[:-1], "winner") == winner
+    assert len(policy_state(project / "home")[1]) == 1

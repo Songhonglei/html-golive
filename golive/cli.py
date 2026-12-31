@@ -264,20 +264,26 @@ def _publish_site(args) -> int:
                                name=args.name or None, slug=new_slug)
         print(t("publish.updated", name=site['name'] or site['site_id']))
     else:
+        keyed_private = private and getattr(args, "request_id", None)
+        reserved = args.operation.get("site_id", "") if keyed_private else ""
         if args.slug:
-            okv, msg = validate_slug(args.slug, "", registry)
+            okv, msg = validate_slug(args.slug, reserved, registry)
             if not okv:
                 print(f"❌ {msg}", file=sys.stderr)
                 return 1
         name = args.name or _title_of(html) or Path(args.source).stem
-        if getattr(args, "request_id", None):
-            from golive.core.publication import checkpoint
-            checkpoint(args.operation, "register")
-        site = registry.create(name=name, slug=args.slug, owner=args.owner)
+        if keyed_private:
+            from golive.core.private_registration import register
+            site = register(args, registry, storage, name, html)
+        else:
+            if getattr(args, "request_id", None):
+                from golive.core.publication import checkpoint
+                checkpoint(args.operation, "register")
+            site = registry.create(name=name, slug=args.slug, owner=args.owner)
         if enable_editor:
             html = _apply_editor_layer(html, site, registry, enable_now=True)
         try:
-            if private:
+            if private and not keyed_private:
                 site_access.initial_policy(site, html, access, args.data_role, registry, storage)
             if getattr(args, "operation", None):
                 from golive.core.agent import write
@@ -285,7 +291,7 @@ def _publish_site(args) -> int:
             else:
                 storage.publish(html, site["site_id"], backup_previous=False)
         except Exception:
-            if isinstance(storage, LocalStorage) and not storage.exists(site["site_id"]):
+            if not keyed_private and isinstance(storage, LocalStorage) and not storage.exists(site["site_id"]):
                 registry.delete(site["site_id"])
                 if private:
                     site_access.cancel_new_site(site["site_id"])

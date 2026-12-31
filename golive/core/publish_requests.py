@@ -11,7 +11,7 @@ import sqlite3
 
 from golive.backends.storage.local import LocalStorage
 from golive.config import get_config
-from golive.core import publication as pub, site_access
+from golive.core import private_registration, publication as pub, site_access
 from golive.core.paths import peek_home
 
 
@@ -80,7 +80,7 @@ def _resolve_creation(item, retry=None):
         "and data against the original request and backup. Do not delete or republish the site.")
     cfg = get_config()
     if (not item.get("creation_proof") or not valid_id or cfg.storage.backend != "local"
-            or item.get("stage") != "write" or item.get("operation") != "publish"
+            or item.get("stage") not in ("staging", "write") or item.get("operation") != "publish"
             or item.get("previous_version") is not None or item.get("previous_sha256") is not None):
         return pending
     storage = LocalStorage()
@@ -91,7 +91,6 @@ def _resolve_creation(item, retry=None):
             if (operation_id(item["request_id"]) != item["operation_id"]
                     or path.is_symlink() or path.parent.is_symlink() or marker.is_symlink()
                     or marker.read_bytes() != item["operation_id"].encode("ascii")
-                    or any((peek_home() / "backups" / sid).glob("*.html"))
                     or not (peek_home() / ".protected").is_file()):
                 return pending
             html = path.read_bytes().decode("utf-8")
@@ -103,14 +102,9 @@ def _resolve_creation(item, retry=None):
                     or pub.digest(html) != item["proposed_sha256"]
                     or pub.creation_proof(item, site, html, policy) != item["creation_proof"]):
                 return pending
-            with pub.journal() as db:
-                if (db.execute("SELECT 1 FROM site_manifests WHERE site_id=?", (sid,)).fetchone()
-                        or db.execute("SELECT 1 FROM site_model_bindings WHERE site_id=?", (sid,)).fetchone()
-                        or db.execute("SELECT 1 FROM publication_operations WHERE id<>? "
-                                      "AND json_extract(result,'$.site_id')=? "
-                                      "AND json_extract(result,'$.status')!='blocked'",
-                                      (item["operation_id"], sid)).fetchone()):
-                    return pending
+            if "registration" in item:
+                private_registration.check_intent(item)
+            private_registration.check_history(item)
             site_access.check_write(sid, html, current)
             models = policy["models"]
             site_access.check_ownership(sid, models, registry, storage, current)
@@ -139,9 +133,27 @@ def _resolve_creation(item, retry=None):
 def _resolve_pending(item, retry=None):
     # A caller already holds the request lock. No writer for this key is active.
     sid = item.get("site_id")
-    if (item["stage"] == "register" or item.get("creation_proof")
+    if item["stage"] in ("register", "enrolled", "staging"):
+        pending = private_registration.uncertain(item)
+        if (not item.get("registration") or not isinstance(sid, str)
+                or not re.fullmatch("[a-f0-9]{32}", sid)):
+            return pending
+        from golive.backends.factory import get_registry
+        storage = LocalStorage()
+        try:
+            private_registration.check_intent(item)
+            if item["stage"] == "staging" and storage.exists(sid):
+                return _resolve_creation(item, retry)
+            with storage._write_lock(sid), site_access.guard(exclusive=True):
+                private_registration.verify(item, get_registry(), storage, site_access.policies())
+            return _uncommitted(item)
+        except Exception:
+            return pending
+    if (item.get("creation_proof")
             or (item["stage"] == "write" and not item.get("previous_sha256"))):
         return _resolve_creation(item, retry)
+    if "registration" in item:
+        return private_registration.uncertain(item)
     if item["stage"] in ("resolve", "access", "prepare"):
         return _uncommitted(item)
     if (not sid or item["stage"] != "write"
@@ -210,7 +222,7 @@ def claim(args):
     state = _resolve_pending(item, retry=args)
     if state["write_state"] != "not_committed":
         return None, state
-    if item.get("site_id"):
+    if item.get("site_id") and "registration" not in item:
         args.update = item["site_id"]
     if item.get("baseline"):
         args.expect = item["baseline"]

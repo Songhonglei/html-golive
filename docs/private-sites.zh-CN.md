@@ -79,8 +79,10 @@ golive status --request-id ID --json
 
 - 返回 `committed` 时，原回执已保存。同一请求重试会返回这份回执。
 - 返回 `interrupted_before_commit` 时，用原文件、原参数和原 ID 重试。首次发布保留
-  `--slug` 和 `--access`，不要改成 `--update`。查询只核对首次创建的现场，重试才会提交已暂存的页面。
-- 返回 `unknown` 时，保留 `.publishing`、权限库和业务数据。用
+  `--slug` 和 `--access`，不要改成 `--update`。占用别名前，系统会把站点 ID 和预期权限摘要关联到请求。
+  如果中断时还没有写页，重试会沿用原登记，补齐尚未完成的步骤。已有暂存页时会校验后再提交。
+- 返回 `unknown` 时，保留登记、权限库和业务数据。登记阶段可能还没有页面和 `.publishing` 标记，
+  不要手工创建或删除标记。用
   `golive doctor --site SITE --json` 和 `golive access SITE` 核对站点归属、权限、模型和备份。
   旧操作缺少创建凭据、现场有变动或模型已有记录时，系统不会自动接管。不要删站或换 ID 抢占别名。
   详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。

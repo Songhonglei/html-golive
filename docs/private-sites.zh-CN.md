@@ -87,6 +87,9 @@ golive status --request-id ID --json
   旧操作缺少创建凭据、现场有变动或模型已有记录时，系统不会自动接管。不要删站或换 ID 抢占别名。
   详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。
 
+首次发布未完成时，公开目录不会显示站点标题、别名或更新时间。权限尚未写入时，管理端显示“待发布”。
+权限写入后，详情会显示实际访问范围。发布完成前不提供访问链接，请用原请求 ID 核对结果。
+
 预检和正式发布的 JSON 中可读取 `code`、`stage` 和 `next_step`。
 有操作 ID 时，按操作 ID 查询也能取得原失败原因。
 

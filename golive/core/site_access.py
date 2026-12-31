@@ -169,6 +169,26 @@ def guard(exclusive=False):
         yield
 
 
+def directory_state(storage=None, site_ids=()):
+    """Read after listing sites. A reservation precedes its row, and its ACL
+    precedes commit. Reading reservations first prevents a concurrent commit
+    from slipping between a stale ACL read and a fresh reservation read.
+    """
+    from golive.core.private_registration import reserved_ids
+    from golive.backends.storage.local import LocalStorage
+    pending = reserved_ids()
+    # The receipt can already be committed while activation is unfinished.
+    if isinstance(storage, LocalStorage):
+        pending.update(sid for sid in site_ids if storage.site_path(sid).with_name(".publishing").exists())
+    return pending, policies()
+
+
+def effective_scope(site_id, pending, current):
+    if site_id in current:
+        return current[site_id]["visibility"]
+    return "pending" if site_id in pending else "public"
+
+
 def policies():
     path = peek_home() / "site-access"
     db = path / "policies.db"

@@ -156,6 +156,11 @@ golive status --request-id "$(cat publish-request.txt)" --json
   `interrupted_before_commit`, rerun the exact creation command with the same
   ID. Keep `--slug` and `--access` and omit `--update`. The retry commits the
   page once, without duplicating the site, initial grants or backups.
+- Pending first publications stay out of the directory. In the admin list
+  and detail response, `publication_pending: true` means the site has no live
+  link yet. Before grants are saved, `access_scope` is `pending`. After that,
+  the scope reflects the saved grants even if activation is still pending.
+  Use the original request ID to check the outcome.
 - If the creation proof is missing (including older journals), the model
   already has rows or the evidence changed, preserve the site and grants.
   Check `golive doctor --site SITE --json` and `golive access SITE` against

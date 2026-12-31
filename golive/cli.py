@@ -606,13 +606,21 @@ def cmd_access(args) -> int:
         return 1
     sid = site["site_id"]
     try:
-        current = site_access.policies().get(sid)
         if not args.visibility:
+            from golive.config import get_config
+            local = LocalStorage() if get_config().storage.backend == "local" else None
+            pending, policies = site_access.directory_state(local, [sid])
+            current = policies.get(sid)
+            if sid in pending:
+                print(json.dumps({"site_id": sid, "publication_pending": True,
+                                  "access": current or {"visibility": "pending"}}))
+                return 0
             old = _site_records(sid).get("policy") or {}
             print(json.dumps({"site_id": sid, "access": current or {"visibility": "public"},
                               "pending_legacy_scope": old.get("visibility") if not current and
                               old.get("visibility") in ("restricted", "authenticated") else None}))
             return 0
+        current = site_access.policies().get(sid)
         data = {"visibility": args.visibility, "previous": current, "role": args.data_role,
                 "confirm_public": args.confirm_public}
         for field in ("members", "groups"):

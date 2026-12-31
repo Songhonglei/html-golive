@@ -225,14 +225,15 @@ def _list_sites(identity, query, registry, storage) -> tuple:
     from golive.core import site_access
     from golive.config import get_config
     try:
-        private = site_access.policies()
+        pending, private = site_access.directory_state(storage, (row["site_id"] for row in rows))
     except site_access.AccessUnavailable:
         return _err(503, "Site access state unavailable")
     server = get_config().server
     for s, row in zip(sites[start:start + size], rows):
-        row["access_scope"] = private.get(s["site_id"], {}).get("visibility", "public")
+        row["access_scope"] = site_access.effective_scope(s["site_id"], pending, private)
+        row["publication_pending"] = s["site_id"] in pending
         base = server.private_base if s["site_id"] in private else server.public_base
-        if server.admin_base:
+        if server.admin_base and not row["publication_pending"]:
             row["access_url"] = base + "/" + (s.get("slug") or "s/" + s["site_id"])
         row["role"] = authz.site_role(identity, s)
     return 200, {"sites": rows, "total": total, "page": page, "size": size}
@@ -252,15 +253,21 @@ def _site_detail(identity, site, storage) -> tuple:
     out.update(_site_records(site["site_id"]))
     from golive.core import site_access
     try:
-        access = site_access.policies().get(site["site_id"])
+        pending, private = site_access.directory_state(storage, [site["site_id"]])
+        access = private.get(site["site_id"])
     except site_access.AccessUnavailable:
         return _err(503, "Site access state unavailable")
-    scope = access["visibility"] if access else "public"
+    scope = site_access.effective_scope(site["site_id"], pending, private)
+    out["publication_pending"] = site["site_id"] in pending
     out["access_scope"] = scope
     # Legacy policy was intent only. Keep older clients consistent with the live ACL.
     legacy = (out["policy"] or {}).get("visibility")
     if out["policy"] is not None:
         out["policy"] = dict(out["policy"], visibility=scope)
+    if out["publication_pending"]:
+        if authz.can_edit_meta(identity, site):
+            out["access"] = access
+        return 200, out
     if authz.can_edit_meta(identity, site):
         from golive.backends.registry.group_store import get_group_store
         if not access and legacy in ("authenticated", "restricted"):

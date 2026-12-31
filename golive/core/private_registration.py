@@ -32,19 +32,27 @@ def uncertain(item):
         "Do not delete the site or retry with a new request ID."))
 
 
+def reserved_ids():
+    """Read pending first publications once per directory, including pre-ACL rows."""
+    path = peek_home() / "registry.db"
+    try:
+        if not path.is_file():
+            return set()
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='publication_operations'").fetchone():
+                return set()
+            return {sid for sid, in db.execute(
+                "SELECT json_extract(result,'$.site_id') FROM publication_operations "
+                "WHERE json_extract(result,'$.status')='pending' "
+                "AND json_extract(result,'$.stage') IN ('register','enrolled','staging','write') "
+                "AND json_extract(result,'$.previous_sha256') IS NULL") if sid}
+    except (OSError, sqlite3.Error) as exc:
+        raise site_access.AccessUnavailable("Publication state unavailable") from exc
+
+
 def reserved(sid):
     """Block other writers and deletion even before an ACL or marker exists."""
-    path = peek_home() / "registry.db"
-    if not path.is_file():
-        return False
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='publication_operations'").fetchone():
-            return False
-        return bool(db.execute(
-            "SELECT 1 FROM publication_operations WHERE json_extract(result,'$.site_id')=? "
-            "AND json_extract(result,'$.status')='pending' "
-            "AND json_extract(result,'$.stage') IN ('register','enrolled','staging','write') "
-            "AND json_extract(result,'$.previous_sha256') IS NULL LIMIT 1", (sid,)).fetchone())
+    return sid in reserved_ids()
 
 
 def check_history(item):

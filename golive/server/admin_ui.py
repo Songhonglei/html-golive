@@ -2188,6 +2188,7 @@ td.actions button:hover{
   <p class="eyebrow" data-i18n="sites.detail"></p>
   <h3 id="d-title"></h3>
   <div class="sub" id="d-sub"></div>
+  <p id="d-pending" role="status" data-i18n="access.pendingHint" hidden></p>
 
   <div class="section">
     <h4 data-i18n="d.basic"></h4>
@@ -2608,6 +2609,8 @@ en: {
   "d.policy.watermark": "Policy: watermark",
   "d.policy.wmtext": "Watermark text",
   "access.unknown": "Unavailable",
+  "access.pending": "Unpublished",
+  "access.pendingHint": "Publication incomplete. Check the original request with golive status --request-id ID --json.",
   "d.scans": "Security scans",
   "d.scans.none": "No scans recorded",
   "d.scans.blocked": "blocked",
@@ -3095,6 +3098,8 @@ zh: {
   "d.policy.watermark": "policy：水印",
   "d.policy.wmtext": "水印文本",
   "access.unknown": "暂时无法确认",
+  "access.pending": "待发布",
+  "access.pendingHint": "发布尚未完成。请用原请求 ID 运行 golive status --request-id ID --json 核对结果。",
   "d.scans": "安全扫描",
   "d.scans.none": "没有扫描记录",
   "d.scans.blocked": "已拦截",
@@ -3732,7 +3737,7 @@ Array.prototype.forEach.call(
 
 // ── sites list ─────────────────────────────────────────────────
 function scopeName(scope){
-  return t("access." + (["public","authenticated","restricted"].includes(scope) ? scope : "unknown"));
+  return t("access." + (["public","authenticated","restricted","pending"].includes(scope) ? scope : "unknown"));
 }
 function loadSites(){
   var requestId = ++siteRequest;
@@ -3755,7 +3760,7 @@ function loadSites(){
       tr.innerHTML =
         '<td><div class="site-name"><span class="site-monogram" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"/></svg></span><div><strong>' + esc(s.name || t("sites.unnamed")) + '</strong><small>' + esc((s.site_id || "").slice(0,8)) + '</small></div></div></td>' +
         '<td class="scope">' + esc(scopeName(s.access_scope)) + '</td>' +
-        "<td>" + (s.slug ?  '<a class="site-url" href="' + esc(s.access_url || ("/" + s.slug)) +
+        "<td>" + (s.publication_pending ? esc(s.slug || "—") : s.slug ? '<a class="site-url" href="' + esc(s.access_url || ("/" + s.slug)) +
                   '" target="_blank" rel="noopener">' + esc(s.slug) +
                   "</a>" : '<span class="badge">' + esc(t("sites.noslug")) +
                   "</span>") + "</td>" +
@@ -3819,8 +3824,9 @@ function openDrawer(ref){
     $("d-name").value = s.name || "";
     $("d-notes").value = s.notes || "";
     $("d-editable").checked = !!s.editable;
-    var canMeta = (s.role === "owner" || s.role === "superadmin");
-    $("d-save").disabled = !canMeta;
+    $("d-pending").hidden = !s.publication_pending;
+    var canMeta = !s.publication_pending && (s.role === "owner" || s.role === "superadmin");
+    ["d-name", "d-notes", "d-editable", "d-save"].forEach(function(id){ $(id).disabled = !canMeta; });
     $("sec-maint").style.display = canMeta ? "" : "none";
     $("sec-transfer").style.display = canMeta ? "" : "none";
     $("sec-delete").style.display = canMeta ? "" : "none";
@@ -4093,6 +4099,10 @@ function kvRow(label, value){
 function renderManifest(m, policy, scope){
   var box = $("d-manifest");
   var html = "";
+  if (!m && state.current && state.current.publication_pending){
+    box.innerHTML = kvRow(t("access.mode"), scopeName(scope));
+    return;
+  }
   if (!m){
     // Not a fault: sites published before 0.9.0 have no manifest, and one
     // appears on the next publish. Say that rather than showing an error.

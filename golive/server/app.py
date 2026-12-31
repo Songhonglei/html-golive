@@ -187,11 +187,28 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             return False
         return True
 
-    def _available(self, site, policies, user):
-        policy = policies.get(site["site_id"])
-        if not policy:
-            return self.channel != "private"
-        return self.channel != "public" and bool(site_access.permissions(site, policy, user))
+    def _directory_sites(self):
+        from golive.backends.registry import paginated_registry_list
+        sites = paginated_registry_list(self.registry)
+        # Check local activation before reading the ACL. A private page cannot
+        # become active before its policy is saved, even without a request ID.
+        if isinstance(self.storage, LocalStorage):
+            sites = [s for s in sites if self.storage.active(s["site_id"])]
+        pending, current = site_access.directory_state()
+        user = self._session_user()
+        visible = []
+        for site in sites:
+            sid = site["site_id"]
+            if sid in pending:
+                continue
+            policy = current.get(sid)
+            if policy:
+                if self.channel == "public" or not site_access.permissions(site, policy, user):
+                    continue
+            elif self.channel == "private":
+                continue
+            visible.append(site)
+        return visible
 
     # ── helpers ─────────────────────────────────────────────────────────────
 
@@ -221,6 +238,11 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_site(self, site: dict):
+        if self.channel != "private":
+            from golive.core.private_registration import reserved
+            if reserved(site["site_id"]):
+                self._send_json(404, {"error": "Unknown site"})
+                return
         with site_access.guard():
             policy = site_access.policies().get(site["site_id"])
             if bool(policy) != (self.channel == "private"):
@@ -370,10 +392,8 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
                     self._send_json(401, {"message": "Sign in to continue"})
                     return
                 policy = current[sid]
-                if (not site or not self.storage.exists(sid)
-                        or (isinstance(self.storage, LocalStorage)
-                            and self.storage.site_path(sid).with_name(".publishing").exists())
-                        or method not in site_access.permissions(site, policy, user)):
+                is_active = self.storage.active if isinstance(self.storage, LocalStorage) else self.storage.exists
+                if not site or not is_active(sid) or method not in site_access.permissions(site, policy, user):
                     self._send_json(403, {"message": "Data access denied"})
                     return
                 allowed = set(policy["models"])
@@ -462,13 +482,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             if not self._api_read_allowed():
                 self._send_json(401, {"error": "unauthorized"})
                 return
-            # Page past list_all()'s 200-row cap: this response carries a
-            # "total" that the admin portal and external scripts trust, so a
-            # truncated read reports a wrong count rather than an empty one.
-            from golive.backends.registry import paginated_registry_list
-            current = site_access.policies()
-            user = self._session_user()
-            sites = [s for s in paginated_registry_list(self.registry) if self._available(s, current, user)]
+            sites = self._directory_sites()
             self._send_json(200, {"sites": sites, "total": len(sites)})
             return
 
@@ -710,12 +724,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
     # ── index page ──────────────────────────────────────────────────────────
 
     def _send_index(self):
-        # Not list_all(limit=100): the index is how someone finds a page they
-        # published, and a site missing from it looks like a lost site.
-        from golive.backends.registry import paginated_registry_list
-        current = site_access.policies()
-        user = self._session_user()
-        sites = [s for s in paginated_registry_list(self.registry) if self._available(s, current, user)]
+        sites = self._directory_sites()
         rows = []
         for s in sites:
             label = html_mod.escape(s.get("name") or s["site_id"])
@@ -732,7 +741,7 @@ class GoliveHandler(http.server.BaseHTTPRequestHandler):
             f"<ul>{''.join(rows) or '<li>' + t('serve.app.index_empty') + '</li>'}</ul>"
             "</body></html>"
         )
-        self._send(200, body.encode("utf-8"))
+        self._send(200, body.encode("utf-8"), extra_headers={"Cache-Control": "no-store"})
 
 
 class _ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):

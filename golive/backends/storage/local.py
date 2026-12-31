@@ -35,6 +35,11 @@ class LocalStorage:
     def exists(self, site_id: str) -> bool:
         return self.site_path(site_id).exists()
 
+    def active(self, site_id: str) -> bool:
+        """A registered row or a staged file alone is not a live page."""
+        path = self.site_path(site_id)
+        return path.is_file() and not path.with_name(".publishing").exists()
+
     def read(self, site_id: str) -> str:
         p = self.site_path(site_id)
         if p.with_name(".publishing").exists():

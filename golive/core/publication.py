@@ -73,6 +73,10 @@ def journal():
     with closing(sqlite3.connect(home / "registry.db", timeout=10)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS publication_operations(
             id TEXT PRIMARY KEY, result TEXT NOT NULL)""")
+        # Directory reads must not parse all historical receipts on each GET.
+        db.execute("""CREATE INDEX IF NOT EXISTS pending_publications
+                      ON publication_operations(json_extract(result,'$.site_id'))
+                      WHERE json_extract(result,'$.status')='pending'""")
         yield db
 
 

@@ -2,6 +2,8 @@
 
 [English](roadmap.md) · [0.10.0 版本说明](release-0.10.0.md) · [34 项验收结果](team-publishing-results.zh-CN.md)
 
+[0.10.1](release-0.10.1.md) 补齐中断恢复和待发布站点的访问保护，修复窄窗口下的详情入口。
+
 ## 0.10.0 已交付
 
 | 阶段 | 内容 | 实现 |

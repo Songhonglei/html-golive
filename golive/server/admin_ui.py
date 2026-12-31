@@ -1351,6 +1351,10 @@ td.actions button:hover{
     padding-right:60px
   }
 }
+@media(min-width:761px) and (max-width:1400px){
+  #view-sites :is(td,th){padding-left:10px;padding-right:10px}
+  #view-sites .site-name{min-width:128px;overflow-wrap:anywhere}
+}
 @media(max-width:1100px){
   #sidebar{
     width:204px;
@@ -1549,6 +1553,33 @@ td.actions button:hover{
     grid-template-columns:repeat(2,1fr)
   }
 }
+/* The navigation rail changes the usable width independently of the viewport. */
+#view-sites .list-panel{container:site-list / inline-size}
+#view-sites .site-name > div{min-width:0;overflow-wrap:anywhere}
+#view-sites .site-name{max-width:240px}
+#view-sites td{overflow-wrap:anywhere}
+#view-sites .site-url{white-space:normal}
+@container site-list (max-width:850px){
+  #view-sites .table-scroll table{min-width:0;table-layout:fixed}
+  #view-sites tr > :is(th,td):not([colspan]):not(:first-child):not(.scope):not(:last-child){display:none}
+  #view-sites tr > :is(th,td){padding:12px 8px;white-space:normal;overflow-wrap:anywhere}
+  #view-sites tr > .scope{width:30%}
+  #view-sites tr > :last-child:not([colspan]){width:74px;text-align:right}
+  #view-sites .site-name{min-width:0}
+  #view-sites .site-name > div{min-width:0}
+  #view-sites .site-monogram{display:none}
+  #view-sites td.actions button{margin:0;padding:4px 7px}
+  #view-sites .list-panel .toolbar{flex-wrap:wrap}
+}
+@supports not (container-type:inline-size){
+  @media(max-width:1150px){
+    #view-sites .table-scroll table{min-width:0;table-layout:fixed}
+    #view-sites tr > :is(th,td):not([colspan]):not(:first-child):not(.scope):not(:last-child){display:none}
+    #view-sites .site-name{min-width:0}
+    #view-sites .site-monogram{display:none}
+    #view-sites :is(th,td){padding:10px 6px;white-space:normal}
+  }
+}
 @media(max-width:480px){
   .breadcrumb{
     display:none
@@ -1659,7 +1690,7 @@ td.actions button:hover{
       </div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Data table"><table>
         <thead><tr>
-          <th data-i18n="th.name"></th><th data-i18n="th.slug"></th>
+          <th data-i18n="th.name"></th><th class="scope" data-i18n="access.mode"></th><th data-i18n="th.slug"></th>
           <th data-i18n="th.owner"></th><th data-i18n="th.role"></th>
           <th data-i18n="th.size"></th><th data-i18n="th.updated"></th>
           <th data-i18n="th.actions"></th>
@@ -2157,6 +2188,7 @@ td.actions button:hover{
   <p class="eyebrow" data-i18n="sites.detail"></p>
   <h3 id="d-title"></h3>
   <div class="sub" id="d-sub"></div>
+  <p id="d-pending" role="status" data-i18n="access.pendingHint" hidden></p>
 
   <div class="section">
     <h4 data-i18n="d.basic"></h4>
@@ -2576,7 +2608,9 @@ en: {
   "d.manifest.hash": "Content hash",
   "d.policy.watermark": "Policy: watermark",
   "d.policy.wmtext": "Watermark text",
-  "d.policy.visibility": "Policy: visibility",
+  "access.unknown": "Unavailable",
+  "access.pending": "Unpublished",
+  "access.pendingHint": "Publication incomplete. Check the original request with golive status --request-id ID --json.",
   "d.scans": "Security scans",
   "d.scans.none": "No scans recorded",
   "d.scans.blocked": "blocked",
@@ -3063,7 +3097,9 @@ zh: {
   "d.manifest.hash": "内容哈希",
   "d.policy.watermark": "policy：水印",
   "d.policy.wmtext": "水印文本",
-  "d.policy.visibility": "policy：可见性",
+  "access.unknown": "暂时无法确认",
+  "access.pending": "待发布",
+  "access.pendingHint": "发布尚未完成。请用原请求 ID 运行 golive status --request-id ID --json 核对结果。",
   "d.scans": "安全扫描",
   "d.scans.none": "没有扫描记录",
   "d.scans.blocked": "已拦截",
@@ -3700,11 +3736,14 @@ Array.prototype.forEach.call(
 });
 
 // ── sites list ─────────────────────────────────────────────────
+function scopeName(scope){
+  return t("access." + (["public","authenticated","restricted","pending"].includes(scope) ? scope : "unknown"));
+}
 function loadSites(){
   var requestId = ++siteRequest;
   $("site-search").disabled = true;
   $("site-rows").setAttribute("aria-busy", "true");
-  if (!$("site-rows").children.length) $("site-rows").innerHTML = '<tr><td colspan="7" class="empty">' + esc(t("sites.loading")) + '</td></tr>';
+  if (!$("site-rows").children.length) $("site-rows").innerHTML = '<tr><td colspan="8" class="empty">' + esc(t("sites.loading")) + '</td></tr>';
   $("site-clear").style.display = state.q ? "" : "none";
   var qs = "?page=" + state.page + "&size=" + state.size +
            "&q=" + encodeURIComponent(state.q);
@@ -3713,14 +3752,15 @@ function loadSites(){
     var tb = $("site-rows");
     tb.innerHTML = "";
     if (!d.sites.length){
-      tb.innerHTML = '<tr><td colspan="7" class="empty">' +
+      tb.innerHTML = '<tr><td colspan="8" class="empty">' +
         "<strong>" + esc(t(state.q ? "sites.noresults" : "sites.none")) + "</strong><br>" + esc(t(state.q ? "sites.noresults.hint" : "sites.none.hint")) + "</td></tr>";
     }
     d.sites.forEach(function(s){
       var tr = document.createElement("tr");
       tr.innerHTML =
         '<td><div class="site-name"><span class="site-monogram" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h4"/></svg></span><div><strong>' + esc(s.name || t("sites.unnamed")) + '</strong><small>' + esc((s.site_id || "").slice(0,8)) + '</small></div></div></td>' +
-        "<td>" + (s.slug ?  '<a class="site-url" href="' + esc(s.access_url || ("/" + s.slug)) +
+        '<td class="scope">' + esc(scopeName(s.access_scope)) + '</td>' +
+        "<td>" + (s.publication_pending ? esc(s.slug || "—") : s.slug ? '<a class="site-url" href="' + esc(s.access_url || ("/" + s.slug)) +
                   '" target="_blank" rel="noopener">' + esc(s.slug) +
                   "</a>" : '<span class="badge">' + esc(t("sites.noslug")) +
                   "</span>") + "</td>" +
@@ -3731,8 +3771,10 @@ function loadSites(){
         '<td class="date-cell">' + esc((s.updated_at || "").replace("T", " ").slice(0,19)) + "</td>" +
         '<td class="actions"><button data-act="open">' +
           esc(t("btn.detail")) + "</button></td>";
-      tr.querySelector('[data-act="open"]').addEventListener(
-        "click", function(){ openDrawer(s.slug || s.site_id); });
+      tr.style.cursor = "pointer";
+      tr.addEventListener("click", function(event){
+        if (!event.target.closest("a")) openDrawer(s.site_id);
+      });
       tb.appendChild(tr);
     });
     $("site-count").textContent = t("sites.count", {n: d.total});
@@ -3743,7 +3785,7 @@ function loadSites(){
     $("site-next").disabled = state.page >= pages;
   }).catch(function(e){
     if (requestId !== siteRequest) return;
-    $("site-rows").innerHTML = '<tr><td colspan="7" class="empty">' + esc(t("sites.loadfailed")) + '</td></tr>';
+    $("site-rows").innerHTML = '<tr><td colspan="8" class="empty">' + esc(t("sites.loadfailed")) + '</td></tr>';
     toast(e.message, true);
   }).finally(function(){
     if (requestId === siteRequest){ $("site-search").disabled = false; $("site-rows").removeAttribute("aria-busy"); }
@@ -3782,15 +3824,16 @@ function openDrawer(ref){
     $("d-name").value = s.name || "";
     $("d-notes").value = s.notes || "";
     $("d-editable").checked = !!s.editable;
-    var canMeta = (s.role === "owner" || s.role === "superadmin");
-    $("d-save").disabled = !canMeta;
+    $("d-pending").hidden = !s.publication_pending;
+    var canMeta = !s.publication_pending && (s.role === "owner" || s.role === "superadmin");
+    ["d-name", "d-notes", "d-editable", "d-save"].forEach(function(id){ $(id).disabled = !canMeta; });
     $("sec-maint").style.display = canMeta ? "" : "none";
     $("sec-transfer").style.display = canMeta ? "" : "none";
     $("sec-delete").style.display = canMeta ? "" : "none";
     renderAccess(s, canMeta);
     renderPreview(s);
     renderMaints(s.maintainers || []);
-    renderManifest(s.manifest, s.policy);
+    renderManifest(s.manifest, s.policy, s.access_scope);
     renderScans(s.scans || []);
     renderSnaps(s.snapshots || []);
     $("d-del-confirm").value = "";
@@ -3881,7 +3924,7 @@ async function changePreview(action) {
       var latest = await api("GET", "/api/admin/sites/" + encodeURIComponent(s.site_id)).catch(function(){return null;});
       if (latest && state.current === s) {
         renderSnaps(latest.snapshots || []);
-        renderManifest(latest.manifest, latest.policy);
+        renderManifest(latest.manifest, latest.policy, latest.access_scope);
       }
     }
     if (action === "discard") result.textContent = t("preview.removed");
@@ -3947,14 +3990,15 @@ function renderAccess(site, canMeta) {
   if (!canMeta) return;
   var policy = site.access || {};
   $("access-result").textContent = "";
-  $("access-mode").value = policy.visibility || "public";
+  $("access-mode").value = site.access_scope || "";
+  $("access-save").disabled = !$("access-mode").value;
   roleOptions($("access-login-role"), policy.role);
   $("access-rows").replaceChildren();
   Object.entries(policy.members || {}).forEach(function(pair){ accessRow("", pair[0], pair[1]); });
   Object.entries(policy.groups || {}).forEach(function(pair){ accessRow(pair[0], "", pair[1]); });
   var models = policy.models || (site.manifest || {}).data_models || [];
   $("access-summary").textContent = (models.length ? t("access.models") + " · " + models.join(", ") : "");
-  if (!site.access && site.policy && site.policy.visibility !== "public") {
+  if (site.pending_legacy_scope) {
     $("access-result").textContent = t("access.legacy");
   }
   accessMode();
@@ -3988,9 +4032,12 @@ $("access-save").onclick = function() {
   $("access-result").textContent = "…";
   api("PUT", "/api/admin/sites/" + encodeURIComponent(site.site_id) + "/access", data)
     .then(function(d) {
-      site.access = d.access.visibility === "public" ? null : d.access;
+      site.access_scope = d.access_scope;
+      site.access = site.access_scope === "public" ? null : d.access;
+      delete site.pending_legacy_scope;
       if (state.current === site) {
         renderAccess(site, true);
+        renderManifest(site.manifest, site.policy, site.access_scope);
         $("access-result").textContent = t("msg.saved");
       }
       loadSites();
@@ -4049,9 +4096,13 @@ function kvRow(label, value){
          '</span><span class="kv-v">' + esc(value) + "</span></div>";
 }
 
-function renderManifest(m, policy){
+function renderManifest(m, policy, scope){
   var box = $("d-manifest");
   var html = "";
+  if (!m && state.current && state.current.publication_pending){
+    box.innerHTML = kvRow(t("access.mode"), scopeName(scope));
+    return;
+  }
   if (!m){
     // Not a fault: sites published before 0.9.0 have no manifest, and one
     // appears on the next publish. Say that rather than showing an error.
@@ -4078,8 +4129,8 @@ function renderManifest(m, policy){
         policy.watermark_config.text){
       html += kvRow(t("d.policy.wmtext"), policy.watermark_config.text);
     }
-    html += kvRow(t("d.policy.visibility"), policy.visibility || "public");
   }
+  html += kvRow(t("access.mode"), scopeName(scope));
   box.innerHTML = html;
 }
 

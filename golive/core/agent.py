@@ -22,8 +22,12 @@ def register(sub):
         ("status", "Look up a publication operation"),
     ):
         parser = sub.add_parser(command, help=help_text)
-        parser.add_argument("ref", metavar={"status": "OPERATION_ID", "diff": "HTML"}.get(command, "SITE"))
-        if command != "status":
+        if command == "status":
+            ids = parser.add_mutually_exclusive_group(required=True)
+            ids.add_argument("ref", nargs="?", metavar="OPERATION_ID")
+            ids.add_argument("--request-id", help="Caller ID supplied before publishing")
+        else:
+            parser.add_argument("ref", metavar="HTML" if command == "diff" else "SITE")
             parser.add_argument("--project", default=".")
         parser.add_argument("--json", action="store_true")
         parser.set_defaults(func=run)
@@ -102,11 +106,16 @@ def inspect(args):
 def write(args, registry, storage, site, html, creating=False):
     """Re-read the exact target, generation and policy inside the content lock."""
     sid = site["site_id"]
-    with storage._write_lock(sid), site_access.guard():
-        fresh = registry.get(sid)
+    enrolled = creating and "registration" in args.operation
+    with storage._write_lock(sid), site_access.guard(exclusive=enrolled):
+        if enrolled:
+            from golive.core.private_registration import verify
+            fresh, policy = verify(args.operation, registry, storage, site_access.policies())
+        else:
+            fresh = registry.get(sid)
+            policy = site_access.policies().get(sid)
         if not fresh:
             raise pub.Blocked("site_not_found")
-        policy = site_access.policies().get(sid)
         if not creating:
             pub.check(fresh, storage.read(sid), policy, args.expect)
         elif storage.exists(sid) or (policy or {}).get("visibility", "public") != (args.access or "public"):
@@ -126,9 +135,14 @@ def publish(args):
                 or (args.enable_editor and not site.get("editable"))):
             raise pub.Blocked("metadata_change", next_step="Change site settings separately before linking.")
         args.update = site["site_id"]
+        pub.checkpoint(args.operation, "access", site_id=args.update, slug=site.get("slug"),
+                       baseline=args.expect)
         with storage._write_lock(args.update), site_access.guard():
-            args.expect = pub.check(site, storage.read(args.update),
-                                    site_access.policies().get(args.update), args.expect)
+            policy = site_access.policies().get(args.update)
+            args.expect = pub.check(site, storage.read(args.update), policy, args.expect)
+        pub.checkpoint(args.operation, "prepare", baseline=args.expect)
+    elif "registration" not in args.operation:
+        pub.checkpoint(args.operation, "access", slug=args.slug)
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         if _publish_site(args):
             raise pub.Blocked(getattr(args, "reason", "publish_blocked"))
@@ -146,6 +160,23 @@ def emit(args, result):
 
 
 def run(args):
+    from golive.core import publish_requests
+    key = getattr(args, "request_id", None)
+    if key is not None:
+        try:
+            op_id = publish_requests.operation_id(key)
+        except pub.Blocked as exc:
+            return emit(args, pub.failure({"operation": args.command}, exc.code, **exc.details))
+        if args.command == "status":
+            args.ref = op_id
+        elif not args.dry_run:
+            with publish_requests.guard(op_id):
+                return _run(args)
+    return _run(args)
+
+
+def _run(args):
+    from golive.core import publish_requests
     if args.command == "publish" and args.dry_run:
         from golive.core.preflight import preflight
         try:
@@ -156,26 +187,51 @@ def run(args):
     item = {"operation": args.command}
     try:
         if args.command == "status":
-            result = pub.status(args.ref)
-        elif get_config().storage.backend != "local":
-            raise pub.Blocked("local_storage_required")
+            result = (publish_requests.status(args.ref) if args.ref.startswith("req-")
+                      else pub.status(args.ref))
         elif args.command == "publish":
-            args.operation = item = pub.begin("publish")
             resolve_link(args)
-            result = publish(args)
+            if args.request_id:
+                operation, replay = publish_requests.claim(args)
+                if replay is not None:
+                    return emit(args, replay)
+                args.operation = item = operation
+            else:
+                args.operation = item = pub.begin("publish", stage="resolve")
+            site_access.require_local(get_config())
+            if args.access in ("restricted", "authenticated"):
+                site_access.validate_config(get_config())
+                if args.data_model:
+                    site_access.require_proxy(get_config())
+            try:
+                result = publish(args)
+            except (Exception, SystemExit, KeyboardInterrupt):
+                if "registration" not in item:
+                    raise
+                # Do not finalize a reserved request on a transient failure.
+                from golive.core import private_registration
+                result = (pub.uncertain(item) if item["stage"] == "write"
+                          else private_registration.uncertain(item))
         else:
+            site_access.require_local(get_config())
             result = inspect(args)
+    except (site_access.AccessUnavailable, site_access.SetupError, site_access.ModelConflict) as exc:
+        if item.get("stage") == "write":
+            result = pub.uncertain(item)
+        else:
+            failed = pub.failed if "operation_id" in item else pub.failure
+            result = failed(item, **site_access.diagnostic(exc))
     except (pub.Blocked, SystemExit, ValueError, FileNotFoundError) as exc:
         failed = pub.failed if "operation_id" in item else pub.failure
         if isinstance(exc, pub.Blocked):
             result = failed(item, exc.code, **exc.details)
-        elif isinstance(exc, site_access.ModelConflict):
-            result = failed(item, "model_conflict", next_step=str(exc))
+        elif item.get("stage") == "write":
+            result = pub.uncertain(item)
         else:
             result = failed(item, "invalid_source_or_settings")
     except (Exception, KeyboardInterrupt):
         if "operation_id" in item:
-            result = dict(item, next_step="Run golive status with this operation_id before retrying.")
+            result = pub.uncertain(item)
         else:
             result = pub.failure(item, "operation_failed")
     return emit(args, result)

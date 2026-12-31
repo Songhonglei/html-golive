@@ -18,12 +18,41 @@ ROLES = {"view": {"GET"}, "submit": {"POST"}, "edit": {"GET", "POST", "PATCH"},
 SCOPES = ("public", "authenticated", "restricted")
 
 
+class SetupError(ValueError):
+    """Publish diagnostics are fixed strings, never raw configuration values."""
+
+    def __init__(self, code, stage, hint):
+        super().__init__(hint)
+        self.code = code
+        self.stage = stage
+        self.next_step = hint
+
+
 class ModelConflict(ValueError):
     """The proposed bindings cannot be activated under the site policy."""
 
 
+class MissingAccessGroup(ValueError):
+    """The imported group grants cannot be resolved on this instance."""
+
+
+ACCESS_RECOVERY = ("Restore site-access/policies.db and the matching protection markers "
+                   "from the same backup. Verify the site grants with golive access SITE "
+                   "before attempting another publication.")
+
+
 class AccessUnavailable(RuntimeError):
     """A missing control store cannot grant public access."""
+
+
+def diagnostic(error):
+    if isinstance(error, AccessUnavailable):
+        return dict(code="access_unavailable", stage="access", next_step=ACCESS_RECOVERY)
+    if isinstance(error, ModelConflict):
+        return dict(code="model_conflict", stage="bindings",
+                    next_step="Keep the site's existing model bindings. For a new private site, "
+                              "choose unused models or migrate the shared data first.")
+    return dict(code=error.code, stage=error.stage, next_step=error.next_step)
 
 
 def origins(cfg):
@@ -34,21 +63,40 @@ def origins(cfg):
     return result
 
 
-def validate_config(cfg):
+def require_local(cfg):
     if cfg.storage.backend != "local":
-        raise ValueError("Private sites require local page storage")
+        raise SetupError("local_storage_required", "storage",
+                         "Set storage.backend to local and migrate the HTML before retrying.")
+
+
+def require_proxy(cfg):
+    from golive.backends.factory import is_server_proxied_data
+    if not is_server_proxied_data(cfg) or cfg.data.api_base not in ("", "/api/data"):
+        raise SetupError("data_proxy_required", "data",
+                         "Use the built-in SQLite, PostgreSQL or MySQL proxy. Set data.backend "
+                         "to sqlite, postgres or mysql and data.api_base to /api/data.")
+
+
+def validate_config(cfg):
+    require_local(cfg)
     if (cfg.auth.provider != "oidc" or not cfg.auth.oidc_verify_signature
             or not cfg.auth.oidc_issuer or not cfg.auth.oidc_client_id):
-        raise ValueError("Configure verified OIDC before enabling private access")
+        raise SetupError("verified_oidc_required", "identity",
+                         "Configure verified OIDC with auth.provider=oidc, auth.oidc.issuer, "
+                         "client_id and verify_signature=true.")
     hosts = set()
     for url in origins(cfg).values():
         parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username is not None
                 or parts.path or parts.query or parts.fragment or parts.hostname in hosts):
-            raise ValueError("Set distinct HTTPS hosts for public_base, private_base, admin_base and any preview_base")
+            raise SetupError("private_origins_required", "origins",
+                             "Set distinct HTTPS hosts for public_base, private_base, admin_base "
+                             "and any preview_base.")
         hosts.add(parts.hostname)
     if cfg.auth.oidc_redirect_uri != cfg.server.admin_base + "/auth/callback":
-        raise ValueError("Set the admin redirect URI and register both OIDC callbacks")
+        raise SetupError("oidc_callback_required", "identity",
+                         "Set auth.oidc.redirect_uri to admin_base/auth/callback and register "
+                         "the callbacks for each protected host.")
 
 
 class _Resources(HTMLParser):
@@ -65,11 +113,11 @@ class _Resources(HTMLParser):
 def check_private_html(html, cfg):
     validate_config(cfg)
     if supabase_api.detect_usage(html) or SUPABASE_SCRIPT_ID in html:
-        raise ValueError("Direct data access is unsupported on private sites")
+        raise SetupError("data_proxy_required", "data",
+                         "Direct data access is unsupported on private sites. Migrate to "
+                         "TemplateAPI and the built-in SQLite, PostgreSQL or MySQL proxy.")
     if template_api.model_codes(html) or template_api.detect_usage(html):
-        from golive.backends.factory import is_server_proxied_data
-        if not is_server_proxied_data(cfg) or cfg.data.api_base not in ("", "/api/data"):
-            raise ValueError("Use the built-in SQLite, PostgreSQL or MySQL proxy")
+        require_proxy(cfg)
     parser = _Resources()
     parser.feed(html)
     parser.close()
@@ -107,18 +155,51 @@ def build_policy(data, models):
         from golive.backends.registry.group_store import get_group_store
         known = {g["id"] for g in get_group_store().list()}
         if not set(policy["groups"]) <= known:
-            raise ValueError("Unknown team group. Restore the original group state first.")
+            raise MissingAccessGroup("Unknown team group. Restore the original group state first.")
     return policy
 
 
-@contextmanager
 def guard(exclusive=False):
-    """Serialize policy changes with page publication and in-flight data operations."""
+    """Serialize model ownership checks, publication, data operations and ACL writes."""
+    return _guard(".site-access.lock", exclusive)
+
+
+def page_guard(exclusive=False):
+    """Readers need a stable ACL, not the entire enrollment transaction.
+
+    Writers acquire guard() first and this lock only while saving grants
+    and protection markers. Page readers never acquire the model lock.
+    """
+    return _guard(".page-access.lock", exclusive)
+
+
+@contextmanager
+def _guard(name, exclusive):
     import fcntl
     peek_home().mkdir(parents=True, exist_ok=True)
-    with (peek_home() / ".site-access.lock").open("a") as lock:
+    with (peek_home() / name).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
         yield
+
+
+def directory_state(storage=None, site_ids=()):
+    """Read after listing sites. A reservation precedes its row, and its ACL
+    precedes commit. Reading reservations first prevents a concurrent commit
+    from slipping between a stale ACL read and a fresh reservation read.
+    """
+    from golive.core.private_registration import reserved_ids
+    from golive.backends.storage.local import LocalStorage
+    pending = reserved_ids()
+    # The receipt can already be committed while activation is unfinished.
+    if isinstance(storage, LocalStorage):
+        pending.update(sid for sid in site_ids if storage.site_path(sid).with_name(".publishing").exists())
+    return pending, policies()
+
+
+def effective_scope(site_id, pending, current):
+    if site_id in current:
+        return current[site_id]["visibility"]
+    return "pending" if site_id in pending else "public"
 
 
 def policies():
@@ -148,6 +229,11 @@ def save(site_id, policy, actor):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", site_id):
         raise ValueError("Invalid site ID")
     _validate(policy)
+    with page_guard(exclusive=True):
+        _save_policy(site_id, policy, actor)
+
+
+def _save_policy(site_id, policy, actor):
     path = peek_home() / "site-access"
     path.mkdir(mode=0o700, exist_ok=True)
     (peek_home() / ".protected").touch(mode=0o600)
@@ -291,13 +377,17 @@ def initial_policy(site, html, visibility, role, registry, storage):
     check_private_html(html, get_config())
     with guard(exclusive=True):
         current = policies()
-        check_ownership(sid, policy["models"], registry, storage, current)
-        if policy["models"]:
-            from golive.backends.factory import get_template_store
-            store = get_template_store()
-            if any(store.count(code) for code in policy["models"]):
-                raise ModelConflict("New private sites require unused models")
+        check_new_models(sid, policy, registry, storage, current)
         save(sid, policy, "local CLI")
+
+
+def check_new_models(sid, policy, registry, storage, current):
+    check_ownership(sid, policy["models"], registry, storage, current)
+    if policy["models"]:
+        from golive.backends.factory import get_template_store
+        store = get_template_store()
+        if any(store.count(code) for code in policy["models"]):
+            raise ModelConflict("New private sites require unused models")
 
 
 def cancel_new_site(site_id):

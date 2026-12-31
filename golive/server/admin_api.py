@@ -166,7 +166,7 @@ def handle(method: str, path: str, query: dict, body: bytes,
             from golive.core import site_access
             try:
                 policy = site_access.change(site, payload, registry, storage, _who(identity))
-                return 200, {"access": policy}
+                return 200, {"access": policy, "access_scope": policy["visibility"]}
             except (TypeError, ValueError) as exc:
                 return _err(422, str(exc))
             except (OSError, RuntimeError):
@@ -224,11 +224,16 @@ def _list_sites(identity, query, registry, storage) -> tuple:
     rows = [_site_public(s, storage) for s in sites[start:start + size]]
     from golive.core import site_access
     from golive.config import get_config
-    private = site_access.policies()
+    try:
+        pending, private = site_access.directory_state(storage, (row["site_id"] for row in rows))
+    except site_access.AccessUnavailable:
+        return _err(503, "Site access state unavailable")
     server = get_config().server
     for s, row in zip(sites[start:start + size], rows):
+        row["access_scope"] = site_access.effective_scope(s["site_id"], pending, private)
+        row["publication_pending"] = s["site_id"] in pending
         base = server.private_base if s["site_id"] in private else server.public_base
-        if server.admin_base:
+        if server.admin_base and not row["publication_pending"]:
             row["access_url"] = base + "/" + (s.get("slug") or "s/" + s["site_id"])
         row["role"] = authz.site_role(identity, s)
     return 200, {"sites": rows, "total": total, "page": page, "size": size}
@@ -246,10 +251,28 @@ def _site_detail(identity, site, storage) -> tuple:
     except Exception:  # noqa: BLE001
         out["snapshots"] = []
     out.update(_site_records(site["site_id"]))
+    from golive.core import site_access
+    try:
+        pending, private = site_access.directory_state(storage, [site["site_id"]])
+        access = private.get(site["site_id"])
+    except site_access.AccessUnavailable:
+        return _err(503, "Site access state unavailable")
+    scope = site_access.effective_scope(site["site_id"], pending, private)
+    out["publication_pending"] = site["site_id"] in pending
+    out["access_scope"] = scope
+    # Legacy policy was intent only. Keep older clients consistent with the live ACL.
+    legacy = (out["policy"] or {}).get("visibility")
+    if out["policy"] is not None:
+        out["policy"] = dict(out["policy"], visibility=scope)
+    if out["publication_pending"]:
+        if authz.can_edit_meta(identity, site):
+            out["access"] = access
+        return 200, out
     if authz.can_edit_meta(identity, site):
-        from golive.core import site_access
         from golive.backends.registry.group_store import get_group_store
-        out["access"] = site_access.policies().get(site["site_id"])
+        if not access and legacy in ("authenticated", "restricted"):
+            out["pending_legacy_scope"] = legacy
+        out["access"] = access
         out["access_groups"] = [{"id": g["id"], "name": g["name"]} for g in get_group_store().list()]
     from golive.config import get_config
     if get_config().server.preview_base and authz.can_rollback(identity, site):
@@ -358,8 +381,8 @@ def _site_delete(identity, site, body, registry, storage) -> tuple:
     ref = site.get("slug") or site["site_id"]
     if data.get("confirm") != ref:
         return _err(400, f'deletion requires body {{"confirm": "{ref}"}}')
-    from golive.core import site_access
-    if site["site_id"] in site_access.policies():
+    from golive.core import private_registration, site_access
+    if site["site_id"] in site_access.policies() or private_registration.reserved(site["site_id"]):
         return _err(409, "Archive or migrate protected data before retiring this site")
     try:
         storage.delete(site["site_id"])
@@ -1013,12 +1036,12 @@ def _rules_test(body, identity) -> tuple:
         return _err(400, "body.text is required")
     if len(text) > 100_000:
         return _err(400, "body.text too large (max 100KB)")
-    from golive.security.scanner import load_rules, scan_html
+    from golive.security.scanner import load_rules, scan_html, warning_summary
     rules = load_rules()
     scan = scan_html(text, rules)
     hits = [{"rule_name": hit["name"], "strength": hit["strength"]}
             for hit in scan.matched_details]
-    result = {"hits": hits, "total_hits": len(hits),
+    result = {"hits": hits, "total_hits": len(hits), **warning_summary(scan),
               "total_rules_checked": sum(len(items) for items in rules.values()),
               "verdict": "block" if scan.blocked else ("warn" if hits else "pass")}
     record(_who(identity), "rules.test", "",

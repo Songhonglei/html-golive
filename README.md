@@ -7,22 +7,22 @@
 
 **Publish HTML on your own server.** Share a report, restrict a team ledger to selected members or review an update against isolated test data.
 
-**New in 0.10.0** · Private sites, version-aware Agent updates and protected previews. Promote the exact HTML your team reviewed and keep the production URL, permissions and data.
+**0.10.1** · If a publish command exits without a response, use the request ID you saved before publishing to check the result. Unfinished private sites stay out of the public directory.
 
-[Release notes](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [Install on a Mac](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent guide](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [中文](https://github.com/Songhonglei/html-golive/blob/main/README.zh-CN.md)
+[Release notes](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.1.md) · [Install on a Mac](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent guide](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [中文](https://github.com/Songhonglei/html-golive/blob/main/README.zh-CN.md)
 
 ### Publish a report locally
 
 Activate a Python 3.9+ virtual environment, then run these commands in the folder containing `report.html`.
 
 ```bash
-python3 -m pip install html-golive==0.10.0
+python3 -m pip install html-golive==0.10.1
 golive publish report.html --slug q3
 golive serve start --host 127.0.0.1
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.0" alt="Install html-golive 0.10.0, publish a report, start the local server and fetch the page" width="760">
+  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.1" alt="Install html-golive 0.10.1, publish a report, start the local server and fetch the page" width="760">
 </p>
 
 Open the [report](http://localhost:8787/q3) or the [admin workspace](http://localhost:8787/admin). This server listens on your machine only. Stop it with `golive serve stop`.
@@ -425,7 +425,7 @@ docker compose --profile minio up -d        # + local S3 stack for images
 
 ## Roadmap
 
-Version 0.10.0 delivers M1–M4, covering preflight, private sites, Agent collaboration and isolated preview promotion. Next validation targets include a second Mac, enterprise OIDC and reverse proxies. Support for additional preview databases depends on isolation and rollback tests.
+Version 0.10.0 delivered M1–M4, covering preflight, private sites, Agent collaboration and isolated preview promotion. Next validation targets include a second Mac, enterprise OIDC and reverse proxies. Support for additional preview databases depends on isolation and rollback tests.
 
 [Roadmap](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.md) · [Acceptance results](https://github.com/Songhonglei/html-golive/blob/main/docs/team-publishing-results.zh-CN.md)
 

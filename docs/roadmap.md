@@ -2,6 +2,8 @@
 
 [中文版](roadmap.zh-CN.md) · [0.10.0 release](release-0.10.0.md) · [Acceptance results](team-publishing-results.zh-CN.md)
 
+[0.10.1](release-0.10.1.md) covers interrupted publishing, pending access and narrow admin panels.
+
 ## Delivered in 0.10.0
 
 | Milestone | Shipped | Evidence |

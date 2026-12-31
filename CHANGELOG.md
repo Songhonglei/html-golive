@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.1]
+
+- Recover interrupted first private publications and updates with a saved request ID.
+- Hide unfinished private sites from directories and block data access until publication completes.
+- Keep existing pages readable during unrelated registration. Report configuration errors with recovery steps.
+- Keep site details accessible in narrow admin panels.
+
 ## [0.10.0] - 2026-12-30
 
 - Add verified OIDC private sites, member and group grants, isolated data access and protected recovery.

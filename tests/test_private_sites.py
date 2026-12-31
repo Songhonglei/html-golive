@@ -131,6 +131,13 @@ def test_private_data_matrix(team, backend, monkeypatch):
     assert call(public, method="POST", host="pages", json=row).status_code == 403
     response = call(api, member, "POST", json=row)
     assert response.status_code == 201, response.text
+    marker = team.storage.site_path(sid).with_name(".publishing")
+    marker.write_text("incomplete")
+    try:
+        assert call(api, member, "POST", json=dict(row, name="pending")).status_code == 403
+        assert call(api, team.login(OWNER)).status_code == 403
+    finally:
+        marker.unlink()
     key = response.json()[0]["id"]
     store = get_template_store()
     assert store.get(key)["model_code"] == "ledger_records"

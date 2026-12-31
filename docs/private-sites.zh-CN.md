@@ -66,3 +66,41 @@ golive publish updated.html --update ledger
 - 预检检查配置和输入。发布、保存和回退还会检查最终内容。模型不兼容时先恢复兼容版本。若出现未完成发布，核对备份、实际 HTML 和模型，使用已确认的源文件及明确模型重新发布。
 - 备份时先暂停写入。受保护实例使用完整导出，另行妥善备份控制状态、站点目录、配置和身份源。恢复到空实例时先恢复团队组和配置，按原 ID 核验，导入后回读站点、记录及权限。组无法对应时导入会停止。旧版本无法执行私有访问策略，降级前先切断外部流量。
 - 保护策略位于 `GOLIVE_HOME/site-access`，与本地保护标记配套。恢复整个目录及标记，不要单独移除权限文件。策略有冲突时暂时关闭访问，使用一致备份恢复。暂不支持跨主机共享权限状态。
+
+## 自动化发布失败时
+
+每次发布前先生成一个非敏感的请求 ID，保存到任务记录。首次发布和更新都可以带上它。
+例如，首次发布私有台账时运行以下命令。将 ID 换成已保存的 UUID。
+
+```sh
+golive publish ledger.html --slug ledger --access restricted --owner owner@example.org --data-model expenses --request-id ID --json
+golive status --request-id ID --json
+```
+
+- 返回 `committed` 时，原回执已保存。同一请求重试会返回这份回执。
+- 返回 `interrupted_before_commit` 时，用原文件、原参数和原 ID 重试。首次发布保留
+  `--slug` 和 `--access`，不要改成 `--update`。占用别名前，系统会把站点 ID 和预期权限摘要关联到请求。
+  如果中断时还没有写页，重试会沿用原登记，补齐尚未完成的步骤。已有暂存页时会校验后再提交。
+- 返回 `unknown` 时，保留登记、权限库和业务数据。登记阶段可能还没有页面和 `.publishing` 标记，
+  不要手工创建或删除标记。用
+  `golive doctor --site SITE --json` 和 `golive access SITE` 核对站点归属、权限、模型和备份。
+  旧操作缺少创建凭据、现场有变动或模型已有记录时，系统不会自动接管。不要删站或换 ID 抢占别名。
+  详见[恢复步骤](agents.md#recover-a-publication-after-the-cli-exits-without-output)。
+
+首次发布未完成时，公开目录不会显示站点标题、别名或更新时间。权限尚未写入时，管理端显示“待发布”。
+权限写入后，详情会显示实际访问范围。发布完成前不提供访问链接，请用原请求 ID 核对结果。
+即使站点目录中意外出现了 HTML 文件，未完成的首次登记也不能用它开放页面或读写站点数据。
+请保留异常文件，核实来源后再处理。其他公开页面在新站点等待登记时仍可读取。
+修改访问权限时，页面请求会等待权限写入完成。权限库不可读时，服务会暂停提供页面和数据。
+
+预检和正式发布的 JSON 中可读取 `code`、`stage` 和 `next_step`。
+有操作 ID 时，按操作 ID 查询也能取得原失败原因。
+
+| 错误码 | 解决方式 |
+| --- | --- |
+| verified_oidc_required | 启用 OIDC，配置 issuer、client_id 及签名验证。 |
+| private_origins_required / oidc_callback_required | 为不同用途配置独立 HTTPS 主机，核对管理回调和身份提供方登记。 |
+| data_proxy_required | 使用内置数据代理，迁移浏览器直连数据及调用代码。 |
+| local_storage_required | 迁移到本地 HTML 存储，再启用私有访问。 |
+| model_conflict | 更新时保留原模型，新建时使用未占用的独立模型。 |
+| access_unavailable | 从同一备份恢复权限库和保护标记，核对授权后再操作。 |

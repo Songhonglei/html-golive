@@ -1,14 +1,14 @@
 ---
 name: html-golive
 description: Use when publishing, updating or rolling back self-hosted HTML sites with the local golive CLI, configuring data storage and site access, or reviewing and promoting a team preview.
-version: 0.10.0
+version: 0.10.1
 license: MIT
 homepage: https://github.com/Songhonglei/html-golive
 ---
 
 # html-golive
 
-This Skill targets html-golive 0.10.0. Install the matching CLI from PyPI with `python -m pip install "html-golive==0.10.0"`, and keep the running service and installed Skill on the same version. Use the matching 0.10.0 release assets for manual Skill installation.
+This Skill targets html-golive 0.10.1. Install the matching CLI from PyPI with `python -m pip install "html-golive==0.10.1"`, and keep the running service and installed Skill on the same version. Use the matching 0.10.1 release assets for manual Skill installation.
 
 ## Scope and prerequisites
 
@@ -63,5 +63,9 @@ or a version mismatch, see [installation and checks](references/workflow-details
 - Never use `--skip-content-scan` unless explicitly requested. Credential
   findings cannot be waived. Ask the user to remove or replace the
   sensitive value without repeating it.
-- Report the actual CLI result and URL. If a write is uncertain, inspect
-  the operation with `golive status OPERATION_ID --json` before retrying.
+- Before automated publishing, save a unique non-secret request ID and
+  pass it with `--request-id ID --json`. If no receipt arrives, check
+  `golive status --request-id ID --json` in the same HOME. Follow the
+  [recovery steps](references/cli.md#team-publishing) before retrying.
+- Report the actual CLI result and URL. For other uncertain writes, query
+  `golive status OPERATION_ID --json` before retrying.

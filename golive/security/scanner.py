@@ -666,6 +666,14 @@ def _mask_context(text: str, keyword: str, window: int = 30,
 
 # ── result model ─────────────────────────────────────────────────────────────
 
+def warning_summary(scan):
+    """Only return stable categories, never excerpts, rule names or custom labels."""
+    hits = scan.weak_hits if scan is not None else []
+    known = {"personal_info", "credential", "keyword", "regex"}
+    categories = {h["type"] if h.get("type") in known else "other" for h in hits}
+    return {"warnings": len(hits), "warning_categories": sorted(categories)}
+
+
 class ScanResult:
     def __init__(self):
         self.blocked: bool = False            # strong hit present

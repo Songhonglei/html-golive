@@ -24,6 +24,13 @@ golive publish README.md --slug dev-test   # or any .html file
 golive serve                               # visit /admin
 ```
 
+## Offline acceptance
+
+For the 26 Docker, proxy, Supabase and SQL migration checks, see the
+[offline acceptance guide](.github/offline-acceptance.md). Prepare the
+target platform's dependency wheels and verify the MySQL manifest before
+transferring an image to a network-restricted host.
+
 ## Making a change
 
 1. **Open an issue first** for anything beyond a typo fix — it saves you

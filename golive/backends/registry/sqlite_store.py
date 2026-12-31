@@ -70,15 +70,15 @@ class SqliteRegistry:
     # ── create / update ─────────────────────────────────────────────────────
 
     def create(self, name: str, slug: str = "", owner: str = "",
-               notes: str = "") -> dict:
-        site_id = uuid.uuid4().hex
+               notes: str = "", *, site_id=None, created_at=None, editable=False) -> dict:
+        site_id = site_id or uuid.uuid4().hex
         slug_norm = slug.strip().lower() or None
-        now = _now()
+        now = created_at or _now()
         with self._conn() as c:
             c.execute(
                 "INSERT INTO sites (site_id, name, slug, created_at, "
-                "updated_at, owner, notes) VALUES (?,?,?,?,?,?,?)",
-                (site_id, name, slug_norm, now, now, owner, notes))
+                "updated_at, owner, notes, editable) VALUES (?,?,?,?,?,?,?,?)",
+                (site_id, name, slug_norm, now, now, owner, notes, bool(editable)))
         return self.get(site_id)
 
     def update(self, site_id: str, name=None, slug=None, notes=None) -> dict:

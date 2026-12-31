@@ -26,6 +26,8 @@ def test_real_webdav_tls_lifecycle_and_certificate_failures(tmp_path, monkeypatc
           .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
           .not_valid_before(now-datetime.timedelta(minutes=5))
           .not_valid_after(now+datetime.timedelta(days=1))
+          .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
+          .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
           .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
           .add_extension(x509.KeyUsage(digital_signature=True, key_encipherment=False,
               content_commitment=False, data_encipherment=False, key_agreement=False,
@@ -38,6 +40,8 @@ def test_real_webdav_tls_lifecycle_and_certificate_failures(tmp_path, monkeypatc
             .serial_number(x509.random_serial_number())
             .not_valid_before(now-datetime.timedelta(minutes=5))
             .not_valid_after(now+datetime.timedelta(days=1))
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
             .add_extension(x509.SubjectAlternativeName([x509.DNSName('localhost')]), critical=False)
             .sign(ca_key, hashes.SHA256()))
     ca_file, cert_file, key_file = [tmp_path/name for name in ['ca.pem', 'cert.pem', 'key.pem']]

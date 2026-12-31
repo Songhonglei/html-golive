@@ -18,6 +18,10 @@ from golive.core.paths import get_backups_dir, get_sites_dir
 BACKUP_MAX_KEEP = 10
 
 
+class ManifestRollback(OSError):
+    """The receipt transaction failed and the original page was restored."""
+
+
 class LocalStorage:
     """StorageBackend reference implementation (local fs)."""
 
@@ -31,13 +35,20 @@ class LocalStorage:
     def exists(self, site_id: str) -> bool:
         return self.site_path(site_id).exists()
 
+    def has_unmarked_page(self, site_id: str) -> bool:
+        """File check only. Directory listings check reservations in bulk."""
+        path = self.site_path(site_id)
+        return path.is_file() and not path.with_name(".publishing").exists()
+
+    def active(self, site_id: str) -> bool:
+        """An unexpected file cannot activate a reserved first publication."""
+        from golive.core.private_registration import reserved
+        return self.has_unmarked_page(site_id) and not reserved(site_id)
+
     def read(self, site_id: str) -> str:
-        p = self.site_path(site_id)
-        if p.with_name(".publishing").exists():
-            raise FileNotFoundError("Incomplete publication. Check and republish this site.")
-        if not p.exists():
-            raise FileNotFoundError(f"site content not found: {site_id}")
-        return p.read_text(encoding="utf-8")
+        if not self.active(site_id):
+            raise FileNotFoundError(f"site content unavailable: {site_id}")
+        return self.site_path(site_id).read_text(encoding="utf-8")
 
     # ── write ───────────────────────────────────────────────────────────────
 
@@ -79,7 +90,18 @@ class LocalStorage:
             site_access.check_write(site_id, html, site_access.policies())
             return self._commit(html, site_id, backup_previous, source_type)
 
-    def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id=""):
+    def _commit(self, html, site_id, backup_previous, source_type, *, record=None, operation_id="",
+                snapshot_ready=None, resume=False, staged=None):
+        p = self.site_path(site_id)
+        marker = p.with_name(".publishing")
+        if not resume and marker.exists():
+            if (not staged or p.exists() or not operation_id
+                    or marker.read_bytes() != operation_id.encode("ascii")):
+                raise ValueError("Incomplete publication. Reconcile the original operation first.")
+        if not staged and not resume and backup_previous:
+            from golive.core.private_registration import reserved
+            if reserved(site_id):
+                raise ValueError("Private registration pending. Use the original request ID.")
         # The raw storage API is also used for file repair and drift diagnostics.
         if not source_type and self.source_type == "unknown":
             return self._replace(html, site_id, backup_previous)
@@ -92,28 +114,57 @@ class LocalStorage:
             raise ValueError("Security scan blocked the final HTML")
         models = template_api.model_codes(html)
         store = get_manifests()
-        p = self.site_path(site_id)
+
+        def commit_manifest():
+            store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
+                               layers_present(html), models, __version__,
+                               **({"record": record} if record is not None else {}),
+                               **({"initial": True} if resume or staged else {}))
+
+        if resume:
+            # The original process already staged these bytes. A transaction
+            # failure must leave both files untouched for the next attempt.
+            if (backup_previous or not operation_id or not record
+                    or marker.read_bytes() != operation_id.encode("ascii")
+                    or p.read_bytes() != html.encode("utf-8")):
+                raise ValueError("Invalid staged publication")
+            commit_manifest()
+            marker.unlink()
+            return p
         previous = p.read_text(encoding="utf-8") if p.exists() else None
-        marker = p.with_name(".publishing")
         p.parent.mkdir(parents=True, exist_ok=True)
         # Name the operation before swapping bytes. Only that operation can
         # finish an interrupted activation, after checking its commit proof.
-        marker.touch(mode=0o600)
-        marker.write_text(operation_id, encoding="ascii")
+        if not marker.exists():
+            marker.touch(mode=0o600)
+            marker.write_text(operation_id, encoding="ascii")
         snapshot = None
         try:
             if backup_previous and previous is not None:
                 snapshot = self._snapshot(site_id, previous, prune=False)
+                if snapshot_ready is not None:
+                    snapshot_ready(snapshot)
             self._replace(html, site_id, False)
+            if staged:
+                staged()
             try:
-                store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
-                                   layers_present(html), models, __version__,
-                                   **({"record": record} if record is not None else {}))
-            except Exception:
+                commit_manifest()
+            except Exception as exc:
+                if staged:
+                    # The private enrollment remains reserved for the same request.
+                    raise
+                if operation_id:
+                    # The receipt and manifest share a transaction. A lost reply
+                    # after commit must never roll back the already committed bytes.
+                    from golive.core.publication import lookup_operation
+                    if lookup_operation(operation_id)["status"] != "pending":
+                        raise
                 if previous is None:
                     p.unlink(missing_ok=True)
                 else:
                     self._replace(previous, site_id, False)
+                if operation_id:
+                    raise ManifestRollback("Could not record the publication") from exc
                 raise
         except Exception:
             if not p.exists() or p.read_text(encoding="utf-8") == previous:

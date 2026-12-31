@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="530" height="412" viewBox="0 0 530 412" role="img" aria-labelledby="title description">
-  <title id="title">html-golive 0.10.0 — report.html</title>
+  <title id="title">html-golive 0.10.1 — report.html</title>
   <desc id="description">Install html-golive, publish report.html at /q3, start the local server and check the page with curl. Selected terminal output.</desc>
   <style>
     text{font:16px Menlo,Consolas,"Liberation Mono",monospace;white-space:pre}
@@ -47,19 +47,19 @@
   <path d="M1 41H529" stroke="#2d4037"/>
   <circle cx="21" cy="21" r="5" fill="#dd877f"/><circle cx="38" cy="21" r="5" fill="#e3bf74"/><circle cx="55" cy="21" r="5" fill="#81bf9a"/>
   <text x="265" y="26" fill="#aac0b6" text-anchor="middle" style="font-size:13px">~/reports</text>
-  <text x="508" y="26" fill="#91deb2" text-anchor="end" style="font-size:13px">v0.10.0</text>
+  <text x="508" y="26" fill="#91deb2" text-anchor="end" style="font-size:13px">v0.10.1</text>
   <clipPath id="body"><rect x="14" y="45" width="500" height="360"/></clipPath>
   <g id="still" clip-path="url(#body)" fill="#f2f6f3" xml:space="preserve">
   <g class="cmd0">
     <text x="22" y="70" fill="#91deb2">$</text>
-    <text x="42" y="70" textLength="420" lengthAdjust="spacingAndGlyphs">python3 -m pip install html-golive==0.10.0</text>
+    <text x="42" y="70" textLength="420" lengthAdjust="spacingAndGlyphs">python3 -m pip install html-golive==0.10.1</text>
     <g class="mask type0">
       <rect x="42" y="54" width="500" height="21" fill="#111b19"/>
       <rect class="caret0" x="42" y="56" width="8" height="17" fill="#a0e4bd"/>
     </g>
   </g>
   <g class="out0" fill="#b5c8c2">
-    <text x="42" y="93">Successfully installed html-golive-0.10.0</text>
+    <text x="42" y="93">Successfully installed html-golive-0.10.1</text>
   </g>
   <g class="cmd1">
     <text x="22" y="130" fill="#91deb2">$</text>

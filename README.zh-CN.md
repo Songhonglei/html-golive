@@ -7,22 +7,22 @@
 
 **把 HTML 发布到自己的服务器。** 一个人可以分享报告，团队可以指定谁能查看台账、提交记录或维护页面。
 
-**0.10.0 新增** · 私有站点、Agent 协作和受保护预览。用独立测试数据验收改版，发布时沿用验收过的 HTML，保留正式地址、权限和数据。
+**0.10.1** · 如果发布命令中断，没收到结果，可以用发布前保存的请求 ID 查回执。尚未发布完成的私有站点不会出现在公开目录里。
 
-[版本说明](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md) · [另一台 Mac 复验](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent 使用指南](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [路线图](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md) · [English](README.md)
+[版本说明](https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.1.md) · [另一台 Mac 复验](https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md) · [Agent 使用指南](https://github.com/Songhonglei/html-golive/blob/main/docs/agents.md) · [路线图](https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md) · [English](README.md)
 
 ### 在本机发布一份报告
 
 在 Python 3.9+ 虚拟环境中，进入 `report.html` 所在目录，依次执行下面三条命令。
 
 ```bash
-python3 -m pip install html-golive==0.10.0
+python3 -m pip install html-golive==0.10.1
 golive publish report.html --slug q3
 golive serve start --host 127.0.0.1
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.0" alt="用 html-golive 0.10.0 发布报告、启动本机服务并读取页面" width="760">
+  <img src="https://raw.githubusercontent.com/Songhonglei/html-golive/main/docs/assets/demo.svg?v=0.10.1" alt="用 html-golive 0.10.1 发布报告、启动本机服务并读取页面" width="760">
 </p>
 
 打开 [报告](http://localhost:8787/q3) 或 [管理后台](http://localhost:8787/admin)。这里仅允许本机访问。用完后运行 `golive serve stop`。

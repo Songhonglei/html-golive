@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenGoLive · 在自己的服务器上发布 HTML</title>
-<meta name="description" content="OpenGoLive 0.10.0 在自己的服务器上发布 HTML。指定成员访问，用独立数据预览，验收后原样发布。">
+<meta name="description" content="OpenGoLive 0.10.1 在自己的服务器上发布 HTML。指定成员访问，用独立数据预览，验收后原样发布。">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="zh-CN" href="index.zh.html">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=rocket-1">
@@ -237,7 +237,7 @@ h1:lang(zh){letter-spacing:-.035em;line-height:1.24}
 <header id="top"><div class="wrap">
   <div class="hero-layout" id="why">
     <div class="hero-copy">
-      <p class="eyebrow">OpenGoLive &nbsp; / &nbsp; v0.10.0</p>
+      <p class="eyebrow">OpenGoLive &nbsp; / &nbsp; v0.10.1</p>
       <h1>把 HTML 发布到<br><span class="highlight">自己的服务器。</span></h1>
       <p class="tagline">季度报告更新了，同事还可以用原来的链接查看。内部台账只开放给指定成员，改版时可以先用测试数据试填。</p>
       <div class="cta">
@@ -247,15 +247,15 @@ h1:lang(zh){letter-spacing:-.035em;line-height:1.24}
       <p class="hero-detail">支持单个 HTML、项目目录和 ZIP 包。默认使用 SQLite。</p>
     </div>
     <div class="hero-demo">
-      <img id="terminal" class="demo-image" width="530" height="412" src="assets/demo.svg?v=0.10.0" alt="终端演示：安装 html-golive 0.10.0、发布报告并读取本机页面" fetchpriority="high">
+      <img id="terminal" class="demo-image" width="530" height="412" src="assets/demo.svg?v=0.10.1" alt="终端演示：安装 html-golive 0.10.1、发布报告并读取本机页面" fetchpriority="high">
       <p class="demo-caption"><button class="demo-toggle" type="button" aria-controls="terminal" data-play="播放动画" data-show="显示完整输出" hidden>显示完整输出</button><a href="#quickstart">复制演示命令 ↓</a></p>
     </div>
   </div>
   <div class="badges">
     <span class="badges-label">自托管 · MIT 许可证</span>
     <span class="runtime">Python 3.9+</span>
-    <a href="https://pypi.org/project/html-golive/0.10.0/">PyPI 0.10.0</a>
-    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">更新说明 ↗</a>
+    <a href="https://pypi.org/project/html-golive/0.10.1/">PyPI 0.10.1</a>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.1.md">更新说明 ↗</a>
   </div>
 </div></header>
 
@@ -288,9 +288,9 @@ h1:lang(zh){letter-spacing:-.035em;line-height:1.24}
   </div>
   <div class="steps">
     <div class="step"><h3>安装命令行工具</h3>
-      <p>运行 <code>golive --version</code> 应看到 0.10.0。</p>
-      <div class="term-wrap"><div class="snip">python3 -m pip install html-golive==0.10.0</div>
-        <button class="copy" type="button" aria-label="复制 python3 -m pip install html-golive==0.10.0" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="python3 -m pip install html-golive==0.10.0">复制</button></div>
+      <p>运行 <code>golive --version</code> 应看到 0.10.1。</p>
+      <div class="term-wrap"><div class="snip">python3 -m pip install html-golive==0.10.1</div>
+        <button class="copy" type="button" aria-label="复制 python3 -m pip install html-golive==0.10.1" aria-live="polite" data-copy-done="已复制" data-copy-error="请手动复制" data-copy="python3 -m pip install html-golive==0.10.1">复制</button></div>
     </div>
     <div class="step"><h3>发布报告</h3>
       <p>用 <code>q3</code> 作为访问路径。以后更新同一份报告，用 <code>--update q3</code>。</p>
@@ -392,7 +392,7 @@ golive publish report.html --linked --dry-run --json</pre>
   <p class="sub">先运行 <code>golive verify</code> 做基础检查。完整验收还会通过浏览器写入样例记录、回读数据库，并检查重启后数据是否保留。</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Songhonglei/html-golive/blob/main/docs/verify-mac.zh-CN.md">在 Mac 上验收 ↗</a>
-    <a class="btn ghost" href="https://github.com/Songhonglei/html-golive/releases/tag/v0.10.0">下载 0.10.0</a>
+    <a class="btn ghost" href="https://github.com/Songhonglei/html-golive/releases/tag/v0.10.1">下载 0.10.1</a>
   </div>
 </div></section>
 
@@ -402,7 +402,7 @@ golive publish report.html --linked --dry-run --json</pre>
   <div>MIT © 2026 Songhonglei</div>
   <div class="foot-links">
     <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/roadmap.zh-CN.md">路线图</a>
-    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.0.md">版本说明</a>
+    <a href="https://github.com/Songhonglei/html-golive/blob/main/docs/release-0.10.1.md">版本说明</a>
     <a href="index.html" hreflang="en">English</a>
     <a href="https://github.com/Songhonglei/html-golive">GitHub</a>
     <a href="https://pypi.org/project/html-golive/">PyPI</a>

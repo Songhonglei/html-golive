@@ -28,6 +28,7 @@ archive.
 
 | Flag | Effect |
 |---|---|
+| `--request-id ID` | caller-supplied non-secret ID for status and retry on local storage |
 | `--name TEXT` | site name (defaults to the page `<title>`) |
 | `--slug TEXT` | short URL: `/report`. Omit and the site is only at `/s/<site_id>` |
 | `--update REF` | republish over an existing site (slug or site_id) and snapshot the old content |
@@ -75,6 +76,13 @@ the instance credentials or a private HTML artifact to another service.
   run `golive promote SITE ID --json` with the reviewed candidate ID.
   Verify its SHA-256 and production address. Test data stays separate.
   Only discard after approval, as this permanently removes test data.
+- For automated publication, save a new UUID before running `publish` and
+  pass `--request-id ID --json`. Check `golive status --request-id ID --json`
+  in the same HOME if the CLI exits silently. For `committed`, verify the
+  live site separately. For `interrupted_before_commit`, repeat the exact
+  command with the original input and ID. Keep the original creation flags
+  for a new site. For `unknown`, stop and preserve the registration, files
+  and data. Follow `next_step` without deleting markers or changing the ID.
 - On an uncertain result use `golive status OPERATION_ID --json` and
   check the current site before retrying. A pending receipt alone cannot
   confirm a successful release.

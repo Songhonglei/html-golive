@@ -1,6 +1,6 @@
 # Use html-golive with your agent
 
-> These installation examples target 0.10.0. Keep the package, CLI, running service and bundled Skill on the same version. See [release scope and validation](release-0.10.0.md).
+> These installation examples target 0.10.1. Keep the package, CLI, running service and bundled Skill on the same version. See [release scope and validation](release-0.10.1.md).
 
 html-golive exposes the same CLI and bundled AgentSkill to different agents.
 Choose an agent that can run local commands, and install the skill into a
@@ -14,7 +14,7 @@ directory that agent actually reads. The product is not tied to one client.
 Create a Python 3.9+ virtual environment in your project and activate it. Then:
 
 ```bash
-python -m pip install 'html-golive==0.10.0'
+python -m pip install 'html-golive==0.10.1'
 golive --version
 golive skill install --list-targets
 golive skill install
@@ -75,8 +75,8 @@ up its temporary page and records. It does not replace a browser check.
 ## Add data or collaboration
 
 - **Four databases:** [SQLite / PostgreSQL / MySQL / Supabase setup and acceptance](backend-validation.md).
-- **MySQL:** install `html-golive[mysql]==0.10.0`, then follow the bundled [MySQL runbook](../golive/resources/skill/references/mysql.md). Its database configuration and acceptance steps apply across agents; adapt the skill installation directory to yours.
-- **PostgreSQL:** install `html-golive[postgres]==0.10.0` and configure the dedicated server-side DSN as described in the backend guide.
+- **MySQL:** install `html-golive[mysql]==0.10.1`, then follow the bundled [MySQL runbook](../golive/resources/skill/references/mysql.md). Its database configuration and acceptance steps apply across agents; adapt the skill installation directory to yours.
+- **PostgreSQL:** install `html-golive[postgres]==0.10.1` and configure the dedicated server-side DSN as described in the backend guide.
 - **Security:** [scanning, blocking rules and optional LLM review](security.md).
 - **Collaboration:** [site owners, maintainers and management roles](manual.md#7-access-control), with [admin permissions and audit](manual.md#18-admin-portal).
 
@@ -88,11 +88,11 @@ are optional adaptations of this workflow, not product requirements.
 Use `golive stage SITE FILE --dry-run --json` before creating a candidate.
 For the reviewed artifact, use `golive promote SITE CANDIDATE_ID --json`.
 Check the receipt with `golive status OPERATION_ID --json`. See the
-[0.10.0 setup guide](release-0.10.0.md) for host, database and approval requirements.
+[team setup guide](release-0.10.0.md) for host, database and approval requirements.
 
 ## Conditional project publishing
 
-Use the installed 0.10.0 CLI for these commands. They require
+Use the installed 0.10.1 CLI for these commands. They require
 local HTML storage and access to the instance HOME. The normal one-shot
 publish command still works without a project file.
 

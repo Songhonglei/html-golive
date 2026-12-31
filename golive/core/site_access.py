@@ -22,6 +22,15 @@ class ModelConflict(ValueError):
     """The proposed bindings cannot be activated under the site policy."""
 
 
+class MissingAccessGroup(ValueError):
+    """The imported group grants cannot be resolved on this instance."""
+
+
+ACCESS_RECOVERY = ("Restore site-access/policies.db and the matching protection markers "
+                   "from the same backup. Verify the site grants with golive access SITE "
+                   "before attempting another publication.")
+
+
 class AccessUnavailable(RuntimeError):
     """A missing control store cannot grant public access."""
 
@@ -107,7 +116,7 @@ def build_policy(data, models):
         from golive.backends.registry.group_store import get_group_store
         known = {g["id"] for g in get_group_store().list()}
         if not set(policy["groups"]) <= known:
-            raise ValueError("Unknown team group. Restore the original group state first.")
+            raise MissingAccessGroup("Unknown team group. Restore the original group state first.")
     return policy
 
 

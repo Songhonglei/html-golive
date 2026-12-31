@@ -33,6 +33,7 @@ from __future__ import annotations
 import glob
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -78,16 +79,14 @@ class TestRefusedPublishLeaksThroughNoExit(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="golive-leak-gate-")
         cls.home = os.path.join(cls.tmp, "home")
-        result = _run(["init", "--no-serve", "--skip-skill"], cls.home,
-                      cls.tmp)
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        result = _run(["init", "--no-serve", "--skip-skill", "--port", str(port)],
+                      cls.home, cls.tmp)
         if result.returncode != 0:
-            raise unittest.SkipTest(
-                "golive init failed, cannot run the gate: "
-                + (result.stderr or result.stdout)[-400:])
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+            raise AssertionError("golive init failed: " + (result.stderr or result.stdout)[-400:])
 
     def _publish_crowded_page(self, slug):
         # No separator between the lines, and this is not cosmetic. With

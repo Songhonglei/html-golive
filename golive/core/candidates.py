@@ -17,6 +17,7 @@ from golive.core import publication as pub, site_access
 from golive.core.paths import peek_home
 from golive.inject import layers_present, template_api
 from golive.server import authz
+from golive.security.scanner import warning_summary
 
 
 _SCHEMA = """
@@ -172,11 +173,10 @@ def _stage(site, live, source, actor, group, current, expected, model, dry):
     _check_group(group)
     html, models = _package(site, source, live, current, model)
     scan = _scan(html, dry)
-    warnings = len(scan.weak_hits)
     row = pub.describe(site, html, current.get(sid))
     row.update(environment="preview", access_scope="restricted", baseline=token,
                production_baseline=production, production_url=row.pop("access_url"),
-               group=group, models=models, injections=layers_present(html), warnings=warnings,
+               group=group, models=models, injections=layers_present(html), **warning_summary(scan),
                data_backend="sqlite" if models else "none",
                checks={"package": "passed", "scan": "passed", "ai": "not_called" if dry else "policy",
                        "write": "not_tested" if dry else "committed"})
@@ -215,12 +215,12 @@ def _promote(site, live, row, current, storage, actor, dry):
     if _validate(html, sid, current) != row["models"]:
         raise pub.Blocked("model_conflict")
     scan = _scan(html, dry)
-    warnings = len(scan.weak_hits)
     if dry:
         return dict(pub.describe(site, html, policy), operation="preflight", candidate_id=cid,
-                    ok=True, status="ready", code="ok", warnings=warnings,
+                    ok=True, status="ready", code="ok", **warning_summary(scan),
                     checks={"scan": "passed", "ai": "not_called", "write": "not_tested"})
-    item = pub.begin("promote", candidate_id=cid, site_id=sid, actor=actor, warnings=warnings)
+    item = pub.begin("promote", candidate_id=cid, site_id=sid, actor=actor, **warning_summary(scan),
+                     baseline=row["production_baseline"])
 
     def finish(db, result):
         changed = db.execute("UPDATE preview_candidates SET state='published',published_operation=? "
@@ -232,19 +232,15 @@ def _promote(site, live, row, current, storage, actor, dry):
 
     try:
         result = pub.commit(storage, site, html, policy, item, "file", finish=finish)
+    except pub.Blocked as exc:
+        return pub.failed(item, exc.code, **exc.details)
     except (Exception, KeyboardInterrupt):
         actual = pub.lookup_operation(item["operation_id"])
         if actual["ok"]:
             if storage.site_path(sid).with_name(".publishing").exists():
-                return dict(item, next_step="Run golive status with this operation_id to verify activation.")
+                return dict(pub.uncertain(item), stage="activation")
             return actual
-        try:
-            still_original = storage.read(sid) == live
-        except OSError:
-            return item
-        if still_original:
-            return pub.failed(item, "commit_failed", next_step="Check storage and retry this candidate.")
-        return item
+        return pub.uncertain(item)
     from golive.cli import _record_scan
     from golive.core.audit import record
     _record_scan(html, scan, sid)

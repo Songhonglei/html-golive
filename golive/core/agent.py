@@ -126,9 +126,14 @@ def publish(args):
                 or (args.enable_editor and not site.get("editable"))):
             raise pub.Blocked("metadata_change", next_step="Change site settings separately before linking.")
         args.update = site["site_id"]
+        pub.checkpoint(args.operation, "access", site_id=args.update, slug=site.get("slug"),
+                       baseline=args.expect)
         with storage._write_lock(args.update), site_access.guard():
-            args.expect = pub.check(site, storage.read(args.update),
-                                    site_access.policies().get(args.update), args.expect)
+            policy = site_access.policies().get(args.update)
+            args.expect = pub.check(site, storage.read(args.update), policy, args.expect)
+        pub.checkpoint(args.operation, "prepare", baseline=args.expect)
+    else:
+        pub.checkpoint(args.operation, "access", slug=args.slug)
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         if _publish_site(args):
             raise pub.Blocked(getattr(args, "reason", "publish_blocked"))
@@ -160,22 +165,31 @@ def run(args):
         elif get_config().storage.backend != "local":
             raise pub.Blocked("local_storage_required")
         elif args.command == "publish":
-            args.operation = item = pub.begin("publish")
+            args.operation = item = pub.begin("publish", stage="resolve")
             resolve_link(args)
             result = publish(args)
         else:
             result = inspect(args)
+    except site_access.AccessUnavailable:
+        if item.get("stage") == "write":
+            result = pub.uncertain(item)
+        else:
+            failed = pub.failed if "operation_id" in item else pub.failure
+            result = failed(item, "access_unavailable", stage="access",
+                            next_step=site_access.ACCESS_RECOVERY)
     except (pub.Blocked, SystemExit, ValueError, FileNotFoundError) as exc:
         failed = pub.failed if "operation_id" in item else pub.failure
         if isinstance(exc, pub.Blocked):
             result = failed(item, exc.code, **exc.details)
+        elif item.get("stage") == "write":
+            result = pub.uncertain(item)
         elif isinstance(exc, site_access.ModelConflict):
             result = failed(item, "model_conflict", next_step=str(exc))
         else:
             result = failed(item, "invalid_source_or_settings")
     except (Exception, KeyboardInterrupt):
         if "operation_id" in item:
-            result = dict(item, next_step="Run golive status with this operation_id before retrying.")
+            result = pub.uncertain(item)
         else:
             result = pub.failure(item, "operation_failed")
     return emit(args, result)

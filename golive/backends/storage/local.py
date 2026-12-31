@@ -18,6 +18,10 @@ from golive.core.paths import get_backups_dir, get_sites_dir
 BACKUP_MAX_KEEP = 10
 
 
+class ManifestRollback(OSError):
+    """The receipt transaction failed and the original page was restored."""
+
+
 class LocalStorage:
     """StorageBackend reference implementation (local fs)."""
 
@@ -109,11 +113,19 @@ class LocalStorage:
                 store.put_manifest(site_id, content_sha256(html), source_type or self.source_type,
                                    layers_present(html), models, __version__,
                                    **({"record": record} if record is not None else {}))
-            except Exception:
+            except Exception as exc:
+                if operation_id:
+                    # The receipt and manifest share a transaction. A lost reply
+                    # after commit must never roll back the already committed bytes.
+                    from golive.core.publication import lookup_operation
+                    if lookup_operation(operation_id)["status"] != "pending":
+                        raise
                 if previous is None:
                     p.unlink(missing_ok=True)
                 else:
                     self._replace(previous, site_id, False)
+                if operation_id:
+                    raise ManifestRollback("Could not record the publication") from exc
                 raise
         except Exception:
             if not p.exists() or p.read_text(encoding="utf-8") == previous:

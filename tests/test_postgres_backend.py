@@ -18,6 +18,7 @@ the same misunderstanding, so both passed while real code was wrong.
 from __future__ import annotations
 
 import inspect
+import tempfile
 import os
 import unittest
 from unittest import mock
@@ -126,13 +127,20 @@ class TestFactoryPostgresBranch(unittest.TestCase):
     """Factory must route 'postgres' to the Postgres stores."""
 
     def setUp(self):
-        os.environ["GOLIVE_HOME"] = "/tmp/golive_test_pg_factory"
+        from golive.core.paths import reset_cache
+        from golive.config import reset_config
+        tmp = tempfile.TemporaryDirectory(prefix="golive-pg-factory-")
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(reset_cache)
+        self.addCleanup(reset_config)
+        changes = mock.patch.dict(os.environ, GOLIVE_HOME=tmp.name,
+                                  GOLIVE_CONFIG=os.path.join(tmp.name, "golive.yaml"))
+        changes.start()
+        self.addCleanup(changes.stop)
         for k in ("GOLIVE_SUPABASE_URL", "GOLIVE_SUPABASE_ANON_KEY",
                   "GOLIVE_SUPABASE_SERVICE_KEY"):
             os.environ.pop(k, None)
-        import golive.core.paths as p
-        p._resolved_home = None
-        from golive.config import reset_config
+        reset_cache()
         reset_config()
 
     def _write_yaml(self, text: str):

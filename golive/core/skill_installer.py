@@ -505,8 +505,12 @@ def _fetch_from_github() -> Path:
 
 def find_installed(cwd=None, home=None) -> list:
     """Every detected location that already has the skill installed."""
+    return _installed_in(detect_targets(cwd=cwd, home=home))
+
+
+def _installed_in(candidates):
     out = []
-    for cand in detect_targets(cwd=cwd, home=home):
+    for cand in candidates:
         dest = cand.path / SKILL_NAME
         if (dest / "SKILL.md").is_file():
             try:
@@ -524,7 +528,7 @@ def find_installed(cwd=None, home=None) -> list:
     return out
 
 
-def status(cwd=None, home=None) -> dict:
+def status(cwd=None, home=None, target=None) -> dict:
     """Installed skill versions vs the version shipped with this golive."""
     from golive import __version__
 
@@ -534,7 +538,9 @@ def status(cwd=None, home=None) -> dict:
     except SkillInstallError as e:
         packaged_meta = {"version": "", "error": str(e)}
 
-    installs = find_installed(cwd=cwd, home=home)
+    candidates = ([Candidate(resolve_target(target), "Explicit target", scope="explicit")]
+                  if target else detect_targets(cwd=cwd, home=home))
+    installs = _installed_in(candidates)
     current = packaged_meta.get("version", "")
     stale = [i for i in installs if i["version"] != current]
     return {
@@ -545,6 +551,5 @@ def status(cwd=None, home=None) -> dict:
         "install_count": len(installs),
         "stale": stale,
         "in_sync": bool(installs) and not stale,
-        "candidates": [c.as_dict()
-                       for c in detect_targets(cwd=cwd, home=home)],
+        "candidates": [c.as_dict() for c in candidates],
     }

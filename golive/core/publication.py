@@ -53,7 +53,8 @@ def check(site, html, policy, expected=None):
 
 def describe(site, html, policy, port=None):
     cfg = get_config()
-    local = f"http://localhost:{port or cfg.server.port}"
+    from golive.core.context import resolve_server_port
+    local = f"http://localhost:{resolve_server_port(cfg, port)[0]}"
     base = (cfg.server.private_base if policy else cfg.server.public_base) or local
     slug = site.get("slug") or ""
     return dict(site_id=site["site_id"], slug=slug,
@@ -96,6 +97,24 @@ def save(db, item):
                (json.dumps(item), item["operation_id"]))
 
 
+def checkpoint(item, stage, **fields):
+    """Save the evidence needed to identify this write even across a restart."""
+    item.update(stage=stage, **fields)
+    with journal() as db:
+        save(db, item)
+
+
+def uncertain(item, *, queried=False):
+    hint = "Do not republish. "
+    if not queried:
+        hint += "Query golive status " + item["operation_id"] + " --json. "
+    hint += ("Run golive doctor --site SITE --json and compare the HTML, manifest and version "
+             "with the last confirmed receipt. Preserve any .publishing marker. "
+             "Restore a consistent backup if the state cannot be verified.")
+    return dict(item, ok=False, status="pending", write_state="unknown", code="reconcile",
+                next_step=hint)
+
+
 def failure(item, code, **details):
     return dict(item, ok=False, status="blocked", write_state="not_committed", code=code, **details)
 
@@ -118,8 +137,13 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
     """Caller holds site lock and access guard. Commit proof with the manifest."""
     sid = site["site_id"]
     site_access.check_write(sid, html, site_access.policies())
-    result = dict(item, **describe(site, html, policy, port))
-    result.update(ok=True, status="published", code="ok", write_state="committed",
+    from golive.backends.storage.local import ManifestRollback
+    fields = describe(site, html, policy, port)
+    before = None if creating else digest(storage.read(sid))
+    checkpoint(item, "write", site_id=sid, slug=fields["slug"], previous_sha256=before,
+               previous_version=version(sid), proposed_sha256=fields["artifact_sha256"])
+    result = dict(item, **fields)
+    result.update(ok=True, stage="committed", status="published", code="ok", write_state="committed",
                   checks={"scan": "passed", "publication": "committed"})
 
     def record(db, manifest):
@@ -129,24 +153,37 @@ def commit(storage, site, html, policy, item, source_type, creating=False,
             finish(db, result)
         save(db, result)
 
-    storage._commit(html, sid, not creating, source_type, record=record, operation_id=item["operation_id"])
+    try:
+        storage._commit(html, sid, not creating, source_type, record=record,
+                        operation_id=item["operation_id"])
+    except ManifestRollback as exc:
+        # Still holding the writer lock. Verify both sides of the rollback.
+        path = storage.site_path(sid)
+        if (not path.with_name(".publishing").exists()
+                and version(sid) == item["previous_version"]
+                and (digest(storage.read(sid)) if path.exists() else None) == before):
+            raise Blocked("manifest_failed", stage="manifest",
+                          next_step="The previous page state was restored. Check registry.db "
+                                    "and available disk space, then run preflight again.") from exc
+        raise
     return result
 
 
 def status(op_id):
     """Finish only a proven commit interrupted before removing its own marker."""
     result = lookup_operation(op_id)
+    if result["status"] == "pending":
+        return uncertain(result, queried=True)
     sid = result.get("site_id")
     if not sid or result["status"] != "published":
         return result
     from golive.backends.storage.local import LocalStorage
     storage = LocalStorage()
-    path = storage.site_path(sid)
+    path = peek_home() / "sites" / sid / "index.html"
     marker = path.with_name(".publishing")
     if not marker.exists():
         return result
-    pending = dict(result, ok=False, status="pending", code="reconcile", write_state="unknown",
-                   next_step="Verify the incomplete publication and restore the matching backup.")
+    pending = dict(uncertain(result, queried=True), stage="activation")
     try:
         with storage._write_lock(sid), site_access.guard():
             if not marker.exists() or marker.read_text(encoding="ascii") != op_id:

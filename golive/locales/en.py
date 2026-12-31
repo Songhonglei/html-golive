@@ -108,7 +108,8 @@ TRANSLATIONS = {
     # ── argparse: skill ────────────────────────────────────────────────
     "arg.skill.help": "Install the bundled AI agent skill",
     "arg.skill.action": "install: install to agent skills directory; status: version check; path: print packaged skill directory",
-    "arg.skill.target": "Install target directory (auto-detect common locations if omitted)",
+    "arg.skill.target": "Install or check this skills directory only (parent of html-golive)",
+    "skill.status_target_missing": "Skill not found at {path}",
     "arg.skill.list_targets": "List detected install locations without making changes",
     "arg.skill.from_github": "Fetch latest skill from GitHub (default: use packaged version, works offline)",
     "arg.skill.force": "Overwrite an existing skill (auto-backup first)",

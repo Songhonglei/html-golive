@@ -52,6 +52,7 @@ _MESSAGES = {
         "confirm_reload": "Discard your local draft? Copy any changes you want to keep first.",
         "read_failed": "Could not read the latest content: {error}",
         "revision_missing": "❌ Content revision missing. Copy your draft, then reload this page.",
+        "saved_warnings": "Saved with {count} scan warning(s). Review the content before sharing.",
         "saving": "⏳ Saving…", "saved": "✅ Saved (snapshot {snapshot}). Reloading…",
         "save_failed": "❌ Save failed: {error}",
         "conflict_error": "Content changed. Compare the latest version before retrying.",
@@ -70,6 +71,7 @@ _MESSAGES = {
         "confirm_reload": "确定放弃本地草稿？请先复制需要保留的内容。",
         "read_failed": "读取失败：{error}",
         "revision_missing": "❌ 缺少内容版本，请复制保留草稿后重新加载页面",
+        "saved_warnings": "已保存，有 {count} 条扫描提醒。分享前请核对内容。",
         "saving": "⏳ 保存中…", "saved": "✅ 已保存（快照 {snapshot}），即将刷新…",
         "save_failed": "❌ 保存失败：{error}",
         "conflict_error": "内容已变更，请比较最新版本后再重试。",
@@ -486,8 +488,12 @@ _JS_TEMPLATE = r"""
     }})
     .then(function (j) {{
       _dirty = false;
-      _showStatus(_t('saved', {{snapshot: j.snapshot_id || '-'}}), 'ok', 2000);
-      setTimeout(function () {{ location.reload(); }}, 1200);
+      var notice = j.warnings > 0
+        ? _t('saved_warnings', {{count: j.warnings}})
+        : _t('saved', {{snapshot: j.snapshot_id || '-'}});
+      var delay = j.warnings > 0 ? 4000 : 1200;
+      _showStatus(notice, 'ok', delay);
+      setTimeout(function () {{ location.reload(); }}, delay);
     }})
     .catch(function (e) {{
       _saving = false;

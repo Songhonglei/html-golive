@@ -111,7 +111,8 @@ TRANSLATIONS = {
     # ── argparse: skill ────────────────────────────────────────────────
     "arg.skill.help": "安装随包分发的 AI agent skill",
     "arg.skill.action": "install：安装到 agent skills 目录；status：版本比对；path：打印包内 skill 目录",
-    "arg.skill.target": "安装目标目录（不指定则自动探测常见位置）",
+    "arg.skill.target": "仅安装或检查指定的 Skill 目录（html-golive 的上级目录）",
+    "skill.status_target_missing": "指定位置未安装 Skill：{path}",
     "arg.skill.list_targets": "只列出探测到的安装位置，不做任何改动",
     "arg.skill.from_github": "从 GitHub 拉取最新 skill（默认用包内版本，离线可用）",
     "arg.skill.force": "覆盖已存在的同名 skill（先自动备份）",

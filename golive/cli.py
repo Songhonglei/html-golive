@@ -32,7 +32,7 @@ from golive.core.paths import (get_data_db, get_home, get_registry_db,
                                get_sites_dir)
 from golive.core.slug_checker import validate_slug
 from golive.i18n import t
-from golive.security.scanner import run_scan
+from golive.security.scanner import run_scan, warning_summary
 
 DEFAULT_SERVE_PORT = 8787
 
@@ -206,6 +206,8 @@ def _publish_site(args) -> int:
         skip_scan=getattr(args, "skip_scan", False),
         skip_content=getattr(args, "skip_content_scan", False),
     )
+    if getattr(args, "operation", None):
+        args.operation.update(warning_summary(_scan))
     if not ok:
         # Record the refusal too. "This page was checked and rejected" and
         # "this page was never checked" are different facts, and only one of
@@ -298,7 +300,9 @@ def _publish_site(args) -> int:
     from golive.core.urls import share_urls
     from golive.config import get_config
     _path = f"/{site['slug']}" if site.get("slug") else f"/s/{site['site_id']}"
-    _urls = share_urls(_path, args.port, get_config())
+    from golive.core.context import resolve_server_port
+    port = resolve_server_port(get_config(), args.port)[0]
+    _urls = share_urls(_path, port, get_config())
     if private:
         print("Private site:", get_config().server.private_base + _path)
     elif _urls["public"]:
@@ -309,7 +313,7 @@ def _publish_site(args) -> int:
             print(t("publish.url.lan", url=_urls["lan"]))
             if _urls["needs_host_flag"]:
                 print(t("publish.needs_host"))
-    print(t("publish.serve_hint", port=args.port))
+    print(t("publish.serve_hint", port=port))
     return 0
 
 
@@ -1800,7 +1804,7 @@ def cmd_skill(args) -> int:
             return 0
 
         if action == "status":
-            return _skill_status(si)
+            return _skill_status(si, args.target)
 
         # install
         if getattr(args, "list_targets", False):
@@ -1850,14 +1854,17 @@ def _skill_list_targets(si) -> int:
     return 0
 
 
-def _skill_status(si) -> int:
-    """Version comparison across *every* detected location."""
-    st = si.status()
+def _skill_status(si, target=None) -> int:
+    """Compare only the requested install root, or all detected locations."""
+    st = si.status(target=target)
     print(t("skill.status_golive_version", version=st['golive_version']))
     print(t("skill.status_packaged_version",
             version=st['packaged_skill_version'] or t("skill.status_packaged_unknown")))
     print(t("skill.status_packaged_path", path=st['packaged_skill_path']))
     if not st["installs"]:
+        if target:
+            print(t("skill.status_target_missing", path=si.resolve_target(target) / si.SKILL_NAME))
+            return 1
         print(t("skill.status_not_found", count=len(st['candidates'])))
         return 0
     print(t("skill.status_found_in", count=st['install_count']))
@@ -1873,7 +1880,11 @@ def _skill_status(si) -> int:
     if st["install_count"] > 1:
         print(t("skill.status_multi_hint"))
     if st["stale"]:
-        print(t("skill.status_stale"))
+        hint = t("skill.status_stale")
+        if target:
+            import shlex
+            hint += " --target " + shlex.quote(str(si.resolve_target(target)))
+        print(hint)
         return 0
     print(t("skill.status_latest"))
     return 0
@@ -2466,10 +2477,15 @@ def cmd_import(args) -> int:
         )
     except Exception as error:
         from golive.core.portability import ArchiveValidationError
+        from golive.core.site_access import MissingAccessGroup
         invalid = isinstance(error, ArchiveValidationError)
         code = "invalid_archive" if invalid else "backend_error"
         message = ("Archive/file is invalid or unavailable; no restore success was confirmed."
                    if invalid else "Restore failed; check target configuration and connectivity.")
+        if isinstance(error, MissingAccessGroup):
+            code = "missing_access_group"
+            message = ("Group IDs in this archive are unavailable. Restore the original group "
+                       "control state and verify memberships before importing again.")
         if getattr(args, "json", False):
             print(_json.dumps({"ok": False, "operation": "import", "code": code,
                                "error": message}))
@@ -2668,7 +2684,7 @@ def main(argv=None) -> int:
     # policy, and an explicit flag should always beat stored intent.
     p.add_argument("--no-watermark", action="store_true",
                    help=t("arg.publish.no_watermark"))
-    p.add_argument("--port", type=int, default=DEFAULT_SERVE_PORT,
+    p.add_argument("--port", type=int, default=None,
                    help=t("arg.publish.port"))
     p.set_defaults(func=cmd_publish)
 

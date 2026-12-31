@@ -112,7 +112,7 @@ def save_content(site: dict, html: str, editor: str,
     # security gate — same pipeline as publish; the edit channel must
     # never become a scanner bypass.
     from golive.core.code_safety_checker import run_check as code_safety_check
-    from golive.security.scanner import run_scan
+    from golive.security.scanner import run_scan, warning_summary
 
     # auto_yes: server context is non-interactive; WARN-level issues pass
     # (same as publish --yes), BLOCK-level issues always refuse.
@@ -125,7 +125,7 @@ def save_content(site: dict, html: str, editor: str,
     ok, _scan = run_scan(html, skip_scan=False, cfg=cfg)
     if not ok:
         return 422, {"error": "security scan blocked the content "
-                              "(sensitive data detected)"}
+                              "(sensitive data detected)", **warning_summary(_scan)}
 
     # Never silently downgrade to an unconditional write. Scan first so invalid
     # HTML is still rejected independently of a client's revision support.
@@ -185,7 +185,7 @@ def save_content(site: dict, html: str, editor: str,
            {"size": size, "snapshot_id": snapshot_id})
 
     return 200, {"success": True, "snapshot_id": snapshot_id, "size": size,
-                 "revision": content_revision(html_to_store)}
+                 "revision": content_revision(html_to_store), **warning_summary(_scan)}
 
 
 def upload_image(site: dict, data: bytes, filename: str, editor: str) -> tuple:
